@@ -62,6 +62,7 @@ final class MapDraftTest extends BrowserTestBase {
       'moderation_state' => 'published',
       'path' => ['alias' => '/routes'],
     ]);
+    $original = $node->toUrl()->toString();
     $this->drupalLogin($this->drupalCreateUser([], NULL, TRUE));
     $path = 'admin/content/content-doctor/' . $node->id();
     $this->drupalGet($path);
@@ -93,7 +94,8 @@ final class MapDraftTest extends BrowserTestBase {
     $this->assertInstanceOf(NodeInterface::class, $draft);
     $this->assertFalse($draft->isPublished());
     $this->assertSame($html, $published->get('body')->getValue()[0]['value']);
-    $this->assertSame('/routes', $published->toUrl()->toString());
+    $this->assertSame('/routes', $this->container->get('path_alias.manager')->getAliasByPath('/node/' . $node->id()));
+    $this->assertSame($original, $published->toUrl()->toString());
     $this->assertSame('arcgis_item/' . $id, $draft->get('field_map')->getValue()[0]['value']);
     $this->assertStringNotContainsString('<iframe', $draft->get('body')->getValue()[0]['value']);
     $this->assertNull($this->container->get(Conversion::class)->plan($published));
