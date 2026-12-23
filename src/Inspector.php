@@ -120,16 +120,26 @@ final class Inspector {
           $query->allRevisions();
         }
         $batch = $query->execute();
-        foreach ($batch as $revision => $id) {
-          $cursor = $revisions ? $revision : $id;
-          $entity = $history && $storage instanceof RevisionableStorageInterface ? $storage->loadRevision($revision) : $storage->load($id);
+        if (!$batch) {
+          break;
+        }
+        // Advance by the requested IDs even if a concurrent deletion means
+        // storage returns fewer entities. Several revisions can share a node.
+        $ids = $revisions ? array_keys($batch) : array_values($batch);
+        $cursor = end($ids);
+        $entities = $history && $storage instanceof RevisionableStorageInterface
+          ? $storage->loadMultipleRevisions($ids)
+          : $storage->loadMultiple($ids);
+        foreach ($entities as $entity) {
           if ($entity instanceof ContentEntityInterface) {
             foreach (array_keys($entity->getTranslationLanguages()) as $language) {
-              yield from $this->inspect($entity->getTranslation($language), FALSE);
+              foreach ($this->inspect($entity->getTranslation($language), FALSE) as $result) {
+                yield $result;
+              }
             }
           }
         }
-        $storage->resetCache(array_values($batch));
+        $storage->resetCache(array_unique(array_values($batch)));
       } while (count($batch) === 50);
     }
   }

@@ -93,6 +93,27 @@ final class ReportTest extends BrowserTestBase {
     $this->assertCount(3, $history);
     $this->assertStringNotContainsString('private_marker', json_encode($history, JSON_THROW_ON_ERROR));
     $this->assertContains(hash('sha256', $value), array_column($history, 'sha256'));
+    // Cross a full batch and check that multiple revisions are not lost.
+    for ($index = 0; $index < 50; $index++) {
+      $this->drupalCreateNode([
+        'type' => 'article',
+        'title' => 'Route ' . $index,
+        'status' => 1,
+        'body' => ['value' => '<iframe></iframe>'],
+      ]);
+    }
+    $current = iterator_to_array($inspector->inventory(['node']));
+    $this->assertCount(51, $current);
+    $this->assertCount(51, array_unique(array_column($current, 'id')));
+    $this->assertCount(53, iterator_to_array($inspector->inventory(['node'], TRUE)));
+    $this->drupalGet($path, ['query' => ['rule' => 'iframe', 'title' => 'Route']]);
+    $assert->linkExists('Review Route 49');
+    $this->clickLink('Next page');
+    $assert->linkExists('Review Route 0');
+    $assert->fieldValueEquals('rule', 'iframe');
+    $this->clickLink('Review Route 0');
+    $this->clickLink('Back to Content Doctor');
+    $assert->linkExists('Review Route 0');
     $this->assertNull(Markup::extract('<iframe srcdoc="a"></iframe>'));
   }
 
