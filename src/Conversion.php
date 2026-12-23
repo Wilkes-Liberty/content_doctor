@@ -4,6 +4,7 @@ namespace Drupal\content_doctor;
 
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Extension\ModuleHandlerInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\node\NodeInterface;
 
@@ -21,6 +22,7 @@ final class Conversion {
     private readonly ?object $catalog,
     private readonly DraftWriter $writer,
     private readonly ConfigFactoryInterface $settings,
+    private readonly ModuleHandlerInterface $modules,
   ) {}
 
   /**
@@ -31,6 +33,10 @@ final class Conversion {
       || !$node->access('view') || !$node->access('update') || !$node->isPublished()
       || count($node->getTranslationLanguages()) !== 1 || !$this->writer->allowsDraft($node)
       || $this->manager->getStorage('node')->getLatestRevisionId($node->id()) != $node->getRevisionId()) {
+      return NULL;
+    }
+    // Sites with their own conversion workflow can veto this path.
+    if (in_array(FALSE, $this->modules->invokeAll('content_doctor_allow_conversion', [$node]), TRUE)) {
       return NULL;
     }
     $sources = [];

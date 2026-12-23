@@ -4,4 +4,4 @@ services:
   Drupal\content_doctor\DraftWriter:
     arguments: ['@entity_type.manager', '@current_user', '@database', '@lock', '@?content_moderation.state_transition_validation']
   Drupal\content_doctor\Conversion:
-    arguments: ['@entity_type.manager', '@current_user', '@?visualizations.catalog', '@Drupal\content_doctor\DraftWriter', '@config.factory']
+    arguments: ['@entity_type.manager', '@current_user', '@?visualizations.catalog', '@Drupal\content_doctor\DraftWriter', '@config.factory', '@module_handler']

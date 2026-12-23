@@ -66,6 +66,42 @@ final class Inspector {
   }
 
   /**
+   * Includes directly referenced paragraph revisions visible to the reviewer.
+   *
+   * The CLI visits paragraph entities separately. The interactive report
+   * follows the host's revision references without scanning shared subtrees.
+   */
+  public function review(ContentEntityInterface $entity): array {
+    if (!$entity->access('view')) {
+      return [];
+    }
+    $results = $this->inspect($entity);
+    foreach ($entity->getFields() as $field => $items) {
+      $definition = $items->getFieldDefinition();
+      if ($definition->getType() !== 'entity_reference_revisions' || $definition->getSetting('target_type') !== 'paragraph'
+        || !$items->access('view')) {
+        continue;
+      }
+      foreach ($items as $delta => $item) {
+        $child = $item->get('entity')->getValue();
+        $language = $entity->language()->getId();
+        if (!$child instanceof ContentEntityInterface || !$child->hasTranslation($language)) {
+          continue;
+        }
+        $translation = $child->getTranslation($language);
+        foreach ($this->inspect($translation) as $result) {
+          $results[] = $result + [
+            'parent_field' => $field,
+            'position' => $delta + 1,
+            'label' => $translation->getFieldDefinition($result['field'])->getLabel(),
+          ];
+        }
+      }
+    }
+    return $results;
+  }
+
+  /**
    * Streams a trusted CLI inventory, with bounded entity and revision loads.
    */
   public function inventory(array $types, bool $history = FALSE): \Generator {

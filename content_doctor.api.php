@@ -5,6 +5,8 @@
  * Describes the Content Doctor diagnostic extension points.
  */
 
+use Drupal\node\NodeInterface;
+
 /**
  * Adds a diagnostic code for an affected field property.
  *
@@ -32,4 +34,17 @@ function hook_content_doctor_guidance_alter(array &$rules): void {
     t('Retired notice'),
     t('Confirm whether the notice is still required.'),
   ];
+}
+
+/**
+ * Prevents generic conversion when an item requires a specialized workflow.
+ *
+ * @param \Drupal\node\NodeInterface $node
+ *   The current page being reviewed.
+ *
+ * @return bool
+ *   FALSE to veto conversion. TRUE does not grant access.
+ */
+function hook_content_doctor_allow_conversion(NodeInterface $node): bool {
+  return $node->bundle() !== 'archived_notice';
 }

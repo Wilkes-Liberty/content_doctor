@@ -39,18 +39,28 @@ final class Review extends FormBase {
    */
   public function buildForm(array $form, FormStateInterface $form_state, ?NodeInterface $candidate = NULL): array {
     $form['#cache']['max-age'] = 0;
+    $form['#attached']['library'][] = 'content_doctor/review';
+    $form['#attributes']['class'][] = 'content-doctor';
+    $filters = array_intersect_key($this->getRequest()->query->all(), array_flip(['page', 'title', 'rule']));
     $form['return'] = [
       '#type' => 'link',
       '#title' => $this->t('Back to Content Doctor'),
-      '#url' => Url::fromRoute('content_doctor.report'),
+      '#url' => Url::fromRoute('content_doctor.report', [], ['query' => $filters]),
     ];
     $form['heading'] = ['#markup' => $this->t('<h2>@title</h2>', ['@title' => $candidate->label()])];
     $rules = content_doctor_guidance();
     $rows = [];
     foreach (array_keys($candidate->getTranslationLanguages()) as $language) {
       $translation = $candidate->getTranslation($language);
-      foreach ($this->inspector->inspect($translation) as $finding) {
-        $field = $translation->getFieldDefinition($finding['field'])->getLabel();
+      foreach ($this->inspector->review($translation) as $finding) {
+        $field = $finding['label'] ?? $translation->getFieldDefinition($finding['field'])->getLabel();
+        if (isset($finding['parent_field'])) {
+          $field = $this->t('@parent, paragraph @position, @child', [
+            '@parent' => $translation->getFieldDefinition($finding['parent_field'])->getLabel(),
+            '@position' => $finding['position'],
+            '@child' => $field,
+          ]);
+        }
         foreach ($finding['codes'] as $code) {
           [$label, $advice] = $rules[$code] ?? [$this->t('Manual review'), $this->t('Ask the content owner.')];
           $rows[] = [
@@ -60,15 +70,14 @@ final class Review extends FormBase {
               '@number' => $finding['delta'] + 1,
               '@property' => $finding['property'],
             ]),
-            $label,
-            $advice,
+            $this->t('<strong>@label</strong><br>@advice', ['@label' => $label, '@advice' => $advice]),
           ];
         }
       }
     }
     $form['findings'] = [
       '#type' => 'table',
-      '#header' => [$this->t('Location'), $this->t('Finding'), $this->t('Recommendation')],
+      '#header' => [$this->t('Location'), $this->t('Finding and recommendation')],
       '#rows' => $rows,
       '#empty' => $this->t('No current findings in fields you can view.'),
     ];

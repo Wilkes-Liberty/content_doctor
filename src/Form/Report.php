@@ -6,6 +6,7 @@ use Drupal\content_doctor\Inspector;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Form\FormBase;
 use Drupal\Core\Form\FormStateInterface;
+use Drupal\Core\Pager\PagerManagerInterface;
 use Drupal\Core\Url;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
@@ -17,13 +18,13 @@ final class Report extends FormBase {
   /**
    * Constructs the report.
    */
-  public function __construct(protected Inspector $inspector, protected EntityTypeManagerInterface $manager) {}
+  public function __construct(protected Inspector $inspector, protected EntityTypeManagerInterface $manager, protected PagerManagerInterface $pagers) {}
 
   /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container): static {
-    return new self($container->get(Inspector::class), $container->get('entity_type.manager'));
+    return new self($container->get(Inspector::class), $container->get('entity_type.manager'), $container->get('pager.manager'));
   }
 
   /**
@@ -42,6 +43,8 @@ final class Report extends FormBase {
     $rule = $params->get('rule', '');
     $rules = content_doctor_guidance();
     $form['#cache']['max-age'] = 0;
+    $form['#attached']['library'][] = 'content_doctor/review';
+    $form['#attributes']['class'][] = 'content-doctor';
     $form['scope'] = ['#markup' => $this->t('<p>Each page checks up to 25 accessible items, including translations. Review a finding before making changes. Scanning does not save or publish content.</p>')];
     $form['filters'] = [
       '#type' => 'container',
@@ -68,10 +71,11 @@ final class Report extends FormBase {
       '#url' => Url::fromRoute('content_doctor.report'),
     ];
     $storage = $this->manager->getStorage('node');
-    $query = $storage->getQuery()->accessCheck(TRUE)->sort('nid', 'DESC')->pager(25);
+    $query = $storage->getQuery()->accessCheck(TRUE)->sort('nid', 'DESC')->pager(25, 0);
     if ($title !== '') {
       $query->condition('title', $title, 'CONTAINS');
     }
+    $filters = array_intersect_key($params->all(), array_flip(['title', 'rule', 'page']));
     $count = 0;
     $rows = [];
     foreach ($storage->loadMultiple($query->execute()) as $node) {
@@ -81,7 +85,7 @@ final class Report extends FormBase {
       $count++;
       $labels = [];
       foreach (array_keys($node->getTranslationLanguages()) as $lang) {
-        foreach ($this->inspector->inspect($node->getTranslation($lang)) as $finding) {
+        foreach ($this->inspector->review($node->getTranslation($lang)) as $finding) {
           foreach ($finding['codes'] as $code) {
             if ($rule === '' || $code === $rule) {
               $labels[$code] = $rules[$code][0] ?? $this->t('Manual review');
@@ -91,15 +95,14 @@ final class Report extends FormBase {
       }
       if ($labels) {
         $rows[] = [
-          ['data' => ['#plain_text' => $node->label()]],
-          ['data' => ['#plain_text' => implode(', ', $labels)]],
           [
             'data' => [
               '#type' => 'link',
               '#title' => $this->t('Review @title', ['@title' => $node->label()]),
-              '#url' => Url::fromRoute('content_doctor.review', ['candidate' => $node->id()]),
+              '#url' => Url::fromRoute('content_doctor.review', ['candidate' => $node->id()], ['query' => $filters]),
             ],
           ],
+          ['data' => ['#plain_text' => implode(', ', $labels)]],
         ];
       }
     }
@@ -110,11 +113,35 @@ final class Report extends FormBase {
     $form['results'] = [
       '#type' => 'table',
       '#caption' => $this->t('Findings on this page'),
-      '#header' => [$this->t('Content'), $this->t('Findings'), $this->t('Next step')],
+      '#header' => [$this->t('Content'), $this->t('Findings')],
       '#rows' => $rows,
       '#empty' => $this->t('No matches on this page. Check other pages or broaden the filters.'),
     ];
-    $form['pager'] = ['#type' => 'pager'];
+    $pager = $this->pagers->getPager(0);
+    if ($pager && $pager->getTotalPages() > 1) {
+      $current = $pager->getCurrentPage();
+      $total = $pager->getTotalPages();
+      $form['pager'] = [
+        '#type' => 'html_tag',
+        '#tag' => 'nav',
+        '#attributes' => ['aria-label' => $this->t('Diagnostic pages')],
+        'position' => [
+          '#plain_text' => $this->t('Page @current of @total', ['@current' => $current + 1, '@total' => $total]),
+        ],
+      ];
+      foreach ([-1 => $this->t('Previous page'), 1 => $this->t('Next page')] as $step => $label) {
+        $page = $current + $step;
+        if ($page >= 0 && $page < $total) {
+          $filters['page'] = $page;
+          $form['pager']['page_' . $page] = [
+            '#type' => 'link',
+            '#weight' => $step,
+            '#title' => $label,
+            '#url' => Url::fromRoute('content_doctor.report', [], ['query' => $filters]),
+          ];
+        }
+      }
+    }
     return $form;
   }
 

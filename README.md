@@ -8,7 +8,7 @@ text filters, fetching embedded URLs or displaying the original code.
 1. Enable Content Doctor and grant **Review Content Doctor findings** to
    trusted reviewers. No roles receive permissions during installation.
 2. Open **Content → Content Doctor**. Each page scans up to 25 accessible
-   nodes and their viewable translations. Narrow the title search or select a
+   nodes, their viewable translations and directly referenced paragraphs. Narrow the title search or select a
    finding. The finding filter applies within each page of results.
 3. Open a review to see affected fields, item numbers, languages and suggested
    next steps. Use the normal edit form for manual corrections.
