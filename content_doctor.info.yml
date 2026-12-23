@@ -1,0 +1,7 @@
+name: Content Doctor
+type: module
+description: 'Inspect stored content for embedded code and review recommended changes.'
+package: Content
+core_version_requirement: ^10.3 || ^11
+dependencies:
+  - drupal:node

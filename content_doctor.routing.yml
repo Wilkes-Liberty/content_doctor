@@ -1,0 +1,24 @@
+content_doctor.report:
+  path: '/admin/content/content-doctor'
+  defaults:
+    _title: 'Content Doctor'
+    _form: '\Drupal\content_doctor\Form\Report'
+  requirements:
+    _permission: 'review content doctor findings'
+  options:
+    no_cache: true
+
+content_doctor.review:
+  path: '/admin/content/content-doctor/{candidate}'
+  defaults:
+    _title: 'Review findings'
+    _form: '\Drupal\content_doctor\Form\Review'
+  requirements:
+    _permission: 'review content doctor findings'
+    _entity_access: 'candidate.view'
+    candidate: '\d+'
+  options:
+    no_cache: true
+    parameters:
+      candidate:
+        type: entity:node

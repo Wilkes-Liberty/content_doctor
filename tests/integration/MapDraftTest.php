@@ -1,0 +1,104 @@
+<?php
+
+namespace Drupal\Tests\content_doctor\Functional;
+
+use Drupal\Component\Serialization\Yaml;
+use Drupal\content_doctor\Conversion;
+use Drupal\field\Entity\FieldConfig;
+use Drupal\field\Entity\FieldStorageConfig;
+use Drupal\filter\Entity\FilterFormat;
+use Drupal\node\NodeInterface;
+use Drupal\Tests\BrowserTestBase;
+use Drupal\workflows\Entity\Workflow;
+
+/**
+ * Exercises the optional integrations with both provider projects installed.
+ *
+ * @group content_doctor
+ */
+#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
+final class MapDraftTest extends BrowserTestBase {
+
+  /**
+   * {@inheritdoc}
+   */
+  protected static $modules = [
+    'block',
+    'content_moderation',
+    'content_doctor',
+    'visualizations',
+    'arcgis',
+    'path',
+  ];
+
+  /**
+   * {@inheritdoc}
+   */
+  protected $defaultTheme = 'stark';
+
+  /**
+   * Tests approval, preview, draft isolation and duplicate prevention.
+   */
+  public function testDraft(): void {
+    $this->drupalPlaceBlock('system_main_block');
+    $this->drupalCreateContentType(['type' => 'guide']);
+    FilterFormat::create(['format' => 'legacy', 'name' => 'Legacy'])->save();
+    $storage = FieldStorageConfig::create([
+      'field_name' => 'field_map',
+      'entity_type' => 'node',
+      'type' => 'visualization',
+    ]);
+    $storage->save();
+    FieldConfig::create(['field_storage' => $storage, 'bundle' => 'guide', 'label' => 'Map'])->save();
+    $workflow = Yaml::decode(file_get_contents(DRUPAL_ROOT . '/core/profiles/standard/config/optional/workflows.workflow.editorial.yml'));
+    $workflow['type_settings']['entity_types']['node'] = ['guide'];
+    Workflow::create($workflow)->save();
+    $id = str_repeat('b', 32);
+    $html = '<iframe src="https://www.arcgis.com/apps/mapviewer/index.html?webmap=' . $id . '"></iframe>';
+    $node = $this->drupalCreateNode([
+      'title' => 'Cycle routes',
+      'type' => 'guide',
+      'body' => ['value' => $html, 'format' => 'legacy'],
+      'moderation_state' => 'published',
+      'path' => ['alias' => '/routes'],
+    ]);
+    $this->drupalLogin($this->drupalCreateUser([], NULL, TRUE));
+    $path = 'admin/content/content-doctor/' . $node->id();
+    $this->drupalGet($path);
+    $assert = $this->assertSession();
+    $assert->buttonNotExists('Preview replacement');
+    $catalog = [$id => ['kind' => 'map', 'name' => 'Cycle network']];
+    $this->config('arcgis.settings')->set('catalog', $catalog)->save();
+    $this->drupalGet($path);
+    $assert->pageTextContains('Cycle network');
+    $assert->buttonNotExists('Save unpublished draft');
+    $description = 'The cycle route follows the river.';
+    $this->submitForm(['alternative' => $description], 'Preview replacement');
+    $assert->elementExists('css', 'figure[data-arcgis-auto="0"]');
+    $this->submitForm([], 'Revise description');
+    $assert->fieldValueEquals('alternative', $description);
+    $this->submitForm([], 'Preview replacement');
+    $this->config('arcgis.settings')->set('catalog', [])->save();
+    $this->submitForm([], 'Save unpublished draft');
+    $nodes = $this->container->get('entity_type.manager')->getStorage('node');
+    $this->assertEquals($node->getRevisionId(), $nodes->getLatestRevisionId($node->id()));
+    $this->config('arcgis.settings')->set('catalog', $catalog)->save();
+    $this->drupalGet($path);
+    $this->submitForm(['alternative' => $description], 'Preview replacement');
+    $this->submitForm([], 'Save unpublished draft');
+    $assert->pageTextContains('Unpublished draft saved.');
+    $nodes->resetCache();
+    $published = $nodes->loadUnchanged($node->id());
+    $draft = $nodes->loadRevision($nodes->getLatestRevisionId($node->id()));
+    $this->assertInstanceOf(NodeInterface::class, $draft);
+    $this->assertFalse($draft->isPublished());
+    $this->assertSame($html, $published->get('body')->getValue()[0]['value']);
+    $this->assertSame('/routes', $published->toUrl()->toString());
+    $this->assertSame('arcgis_item/' . $id, $draft->get('field_map')->getValue()[0]['value']);
+    $this->assertStringNotContainsString('<iframe', $draft->get('body')->getValue()[0]['value']);
+    $this->assertNull($this->container->get(Conversion::class)->plan($published));
+    $this->drupalGet($path);
+    $assert->buttonNotExists('Preview replacement');
+  }
+
+}

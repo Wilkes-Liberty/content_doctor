@@ -1,0 +1,28 @@
+<?php
+
+/**
+ * @file
+ * Describes diagnostic codes and recommended editorial actions.
+ */
+
+/**
+ * Provides translatable labels and advice for the findings table.
+ */
+function content_doctor_guidance(): array {
+  $rules = [
+    'script' => [t('Script'), t('Move the behavior to a reviewed library.')],
+    'processing' => [t('Processing instruction'), t('Review server-side instructions with a developer.')],
+    'event' => [t('Event handler'), t('Move interaction handlers to a library.')],
+    'scheme' => [t('Active or inline URL'), t('Check the destination and replace it with an approved URL.')],
+    'srcdoc' => [t('Inline document'), t('Review the embedded document separately.')],
+    'iframe' => [t('Embedded frame'), t('Check the provider and the accessible alternative.')],
+    'object' => [t('Embedded object'), t('Use a supported media type or link.')],
+    'embed' => [t('Embedded resource'), t('Use a supported media type or link.')],
+    'base' => [t('Base URL'), t('Check how this changes relative destinations.')],
+    'style' => [t('Styles'), t('Move presentation rules to the theme.')],
+    'http' => [t('Insecure URL'), t('Verify that an HTTPS destination is available.')],
+    'alternative' => [t('Missing image alternative'), t('Describe the image or mark it as decorative.')],
+  ];
+  \Drupal::moduleHandler()->alter('content_doctor_guidance', $rules);
+  return $rules;
+}

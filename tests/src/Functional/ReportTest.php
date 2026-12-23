@@ -1,0 +1,99 @@
+<?php
+
+namespace Drupal\Tests\content_doctor\Functional;
+
+use Drupal\content_doctor\Inspector;
+use Drupal\content_doctor\Markup;
+use Drupal\field\Entity\FieldConfig;
+use Drupal\field\Entity\FieldStorageConfig;
+use Drupal\Tests\BrowserTestBase;
+
+/**
+ * Verifies report access and inspection of stored values without rendering.
+ *
+ * @group content_doctor
+ */
+#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
+final class ReportTest extends BrowserTestBase {
+
+  /**
+   * {@inheritdoc}
+   */
+  protected static $modules = ['block', 'content_doctor'];
+
+  /**
+   * {@inheritdoc}
+   */
+  protected $defaultTheme = 'stark';
+
+  /**
+   * Checks the published report, private revision inventory and safe output.
+   */
+  public function testReport(): void {
+    $this->drupalPlaceBlock('system_main_block');
+    $this->drupalCreateContentType(['type' => 'article']);
+    // The default body type varies across core versions.
+    $type = $this->container->get('entity_field.manager')->getFieldStorageDefinitions('node')['body']->getType();
+    $storage = FieldStorageConfig::create([
+      'field_name' => 'field_details',
+      'entity_type' => 'node',
+      'type' => $type,
+      'cardinality' => 2,
+    ]);
+    $storage->save();
+    FieldConfig::create(['field_storage' => $storage, 'bundle' => 'article'])->save();
+    $value = '<script>private_marker</script><img src="http://example.com/x">';
+    $styled = '<p style="color: red">Example</p>';
+    $details = $type === 'text_with_summary'
+      ? [['value' => $value, 'summary' => $styled]]
+      : [['value' => $value], ['value' => $styled]];
+    $node = $this->drupalCreateNode([
+      'type' => 'article',
+      'title' => 'Trail map',
+      'status' => 1,
+      'field_details' => $details,
+    ]);
+    $this->drupalCreateNode([
+      'type' => 'article',
+      'title' => 'Unpublished report',
+      'status' => 0,
+      'body' => ['value' => $value],
+    ]);
+    $path = 'admin/content/content-doctor';
+    $this->drupalGet($path);
+    $assert = $this->assertSession();
+    $assert->statusCodeEquals(403);
+    $this->drupalGet($path . '/' . $node->id());
+    $assert->statusCodeEquals(403);
+    $this->drupalLogin($this->drupalCreateUser(['access content', 'review content doctor findings']));
+    $this->drupalGet($path);
+    $assert->statusCodeEquals(200);
+    $assert->pageTextNotContains('Unpublished report');
+    $assert->elementTextContains('css', 'table tbody', 'Missing image alternative');
+    $assert->elementTextContains('css', 'table tbody', 'Styles');
+    $assert->responseNotContains('private_marker');
+    $this->submitForm(['rule' => 'iframe'], 'Run diagnostics');
+    $assert->linkNotExists('Review Trail map');
+    $this->clickLink('Reset');
+    $this->clickLink('Review Trail map');
+    $assert->responseNotContains('private_marker');
+    $assert->pageTextContains('Move the behavior to a reviewed library.');
+    $assert->buttonNotExists('Save unpublished draft');
+    $assert->linkNotExists('Edit content');
+    $this->clickLink('Back to Content Doctor');
+    $revision = $node->getRevisionId();
+    $node = $this->container->get('entity_type.manager')->getStorage('node')->loadUnchanged($node->id());
+    $this->assertEquals($revision, $node->getRevisionId());
+    $node->setNewRevision(TRUE);
+    $node->set('field_details', ['value' => 'Reviewed']);
+    $node->save();
+    $inspector = $this->container->get(Inspector::class);
+    $this->assertCount(1, iterator_to_array($inspector->inventory(['node']), FALSE));
+    $history = iterator_to_array($inspector->inventory(['node'], TRUE), FALSE);
+    $this->assertCount(3, $history);
+    $this->assertStringNotContainsString('private_marker', json_encode($history, JSON_THROW_ON_ERROR));
+    $this->assertContains(hash('sha256', $value), array_column($history, 'sha256'));
+    $this->assertNull(Markup::extract('<iframe srcdoc="a"></iframe>'));
+  }
+
+}

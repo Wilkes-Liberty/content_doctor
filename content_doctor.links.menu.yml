@@ -1,0 +1,5 @@
+content_doctor.report:
+  title: 'Content Doctor'
+  description: 'Find embedded code and review content repairs.'
+  route_name: content_doctor.report
+  parent: system.admin_content

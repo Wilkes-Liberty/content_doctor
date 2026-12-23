@@ -1,0 +1,8 @@
+review content doctor findings:
+  title: 'Review Content Doctor findings'
+  description: 'Inspect accessible text fields for stored code and embeds.'
+  restrict access: true
+create content doctor drafts:
+  title: 'Create Content Doctor drafts'
+  description: 'Prepare reviewed replacements on moderated content you can update.'
+  restrict access: true
