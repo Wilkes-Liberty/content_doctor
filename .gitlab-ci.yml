@@ -29,3 +29,6 @@ phpunit:
       }
       install_provider arcgis af113a67b7da94e235add6bd9e02fba7ec99dd9d
       install_provider visualizations 3bed63de8756e0ff9a8291c75504f827a8123890
+      # Drupal 10 discovers functional tests under tests/src/Functional.
+      # Only enable the optional test after installing both providers.
+      mv tests/integration/MapDraftTest.php tests/src/Functional/
