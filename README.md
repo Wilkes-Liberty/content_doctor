@@ -3,6 +3,12 @@
 I use Content Doctor to find stored markup and review repairs without running
 text filters, fetching embedded URLs or displaying the original code.
 
+## Site builder walkthrough
+
+With core Help enabled, open **Help → Reviewing stored content safely**
+(`/admin/help/topic/content_doctor.setup`). The walkthrough explains setup,
+access and verification. The instructions below also work without Help.
+
 ## Start a review
 
 1. Enable Content Doctor and grant **Review Content Doctor findings** to
