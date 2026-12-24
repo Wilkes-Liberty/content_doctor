@@ -53,12 +53,14 @@ final class Report extends FormBase {
     $form['filters']['title'] = [
       '#type' => 'search',
       '#title' => $this->t('Content title'),
+      '#description' => $this->t('Enter part of a title or leave this blank to check all accessible titles.'),
       '#size' => 25,
       '#default_value' => $title,
     ];
     $form['filters']['rule'] = [
       '#type' => 'select',
       '#title' => $this->t('Finding'),
+      '#description' => $this->t('Choose the problem to investigate or select All findings. Running diagnostics does not change content.'),
       '#options' => array_map(static fn($entry) => $entry[0], $rules),
       '#empty_option' => $this->t('All findings'),
       '#default_value' => $rule,
