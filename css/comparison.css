@@ -1,0 +1,38 @@
+.content-doctor-comparison {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 25rem), 1fr));
+  gap: 1.25rem;
+  margin-block: 1.5rem;
+}
+
+.content-doctor-comparison > div {
+  min-width: 0;
+  padding: 1rem 1.25rem;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--color-gray-200, #dfe1e2);
+  border-block-start: 0.25rem solid #565c65;
+  border-radius: 0.25rem;
+}
+
+.content-doctor-comparison > div:last-child {
+  border-block-start-color: #005ea2;
+}
+
+.content-doctor-comparison h2 {
+  margin-block: 0 1rem;
+}
+
+/* Give the live viewer more room and keep the checklist beside it. */
+@media (min-width: 64rem) {
+  .content-doctor-comparison {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: start;
+  }
+}
+
+@media (min-width: 64rem) and (min-height: 48rem) {
+  .content-doctor-comparison > div:first-child {
+    position: sticky;
+    top: calc(var(--drupal-displace-offset-top, 0px) + 1rem);
+  }
+}

@@ -45,6 +45,11 @@ approved web map. It retains the destination as a link in the original field.
 Applications, custom query parameters, multiple frames, other active markup,
 translations and pending revisions require manual review.
 
+Compare the published source summary and proposed draft side by side.
+On narrow screens, the published summary appears first. Open the published
+page separately to compare its layers and tools. Cancel if readers would
+lose a feature they need. If the source changes, reload and review it again.
+
 Enter a text alternative, preview the approved viewer and choose whether to
 save a draft. Opening the map contacts the external provider. The original
 frame is never loaded. The save checks current permissions, approval and

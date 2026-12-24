@@ -2,3 +2,8 @@ review:
   css:
     component:
       css/content-doctor.css: {}
+
+comparison:
+  css:
+    component:
+      css/comparison.css: {}

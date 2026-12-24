@@ -2,6 +2,7 @@
 
 namespace Drupal\content_doctor\Form;
 
+use Drupal\content_doctor\Comparison;
 use Drupal\content_doctor\Conversion;
 use Drupal\content_doctor\Inspector;
 use Drupal\Core\Form\FormBase;
@@ -92,15 +93,31 @@ final class Review extends FormBase {
       }
       return $form;
     }
+    if (!Comparison::bind($form, $form_state, $plan['digest'])) {
+      return $form;
+    }
     $form_state->set('id', (int) $candidate->id());
-    $form_state->set('digest', $plan['digest']);
-    $form['proposal']['#markup'] = $this->t('<h2>Replace the embedded map</h2><p>Keep a link in @source and place @item in @target. The current published page stays unchanged.</p>', [
-      '@source' => $candidate->getFieldDefinition($plan['source'])->getLabel(),
-      '@item' => $plan['label'],
-      '@target' => $candidate->getFieldDefinition($plan['target'])->getLabel(),
-    ]);
-    $form['actions'] = ['#type' => 'actions'];
     $text = $form_state->get('preview');
+    $current = [
+      'source' => [
+        '#markup' => $this->t('<p>@source contains an embedded map. Review the published page to check its tools and layers.</p>', [
+          '@source' => $candidate->getFieldDefinition($plan['source'])->getLabel(),
+        ]),
+      ],
+      'page' => $candidate->toLink($this->t('Open published page (new tab)'), 'canonical', [
+        'attributes' => ['target' => '_blank', 'rel' => 'noopener noreferrer'],
+      ])->toRenderable(),
+    ];
+    $proposed = [
+      'description' => [
+        '#markup' => $this->t('<p>Keep a link in @source and place @item in @target. The published page stays unchanged.</p>', [
+          '@source' => $candidate->getFieldDefinition($plan['source'])->getLabel(),
+          '@item' => $plan['label'],
+          '@target' => $candidate->getFieldDefinition($plan['target'])->getLabel(),
+        ]),
+      ],
+    ];
+    $form['actions'] = ['#type' => 'actions'];
     if ($text === NULL) {
       $form['alternative'] = [
         '#default_value' => $form_state->get('description') ?? '',
@@ -112,16 +129,17 @@ final class Review extends FormBase {
       $form['actions']['preview'] = ['#type' => 'submit', '#value' => $this->t('Preview replacement')];
     }
     else {
-      $form['preview'] = $this->conversion->preview($plan, $text);
+      $proposed['preview'] = $this->conversion->preview($plan, $text);
       $form['actions']['revise'] = [
         '#type' => 'submit',
         '#value' => $this->t('Revise description'),
         '#submit' => ['::revise'],
       ];
-      if (isset($form['preview']['viewer'])) {
+      if (isset($proposed['preview']['viewer'])) {
         $form['actions']['save'] = ['#type' => 'submit', '#value' => $this->t('Save unpublished draft')];
       }
     }
+    $form['comparison'] = Comparison::build($current, $proposed);
     return $form;
   }
 

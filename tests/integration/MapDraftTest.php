@@ -72,10 +72,22 @@ final class MapDraftTest extends BrowserTestBase {
     $this->config('arcgis.settings')->set('catalog', $catalog)->save();
     $this->drupalGet($path);
     $assert->pageTextContains('Cycle network');
+    $assert->elementsCount('css', '.content-doctor-comparison > div', 2);
+    $assert->elementNotExists('css', '.content-doctor-comparison iframe');
+    $assert->linkExists('Open published page (new tab)');
     $assert->buttonNotExists('Save unpublished draft');
     $description = 'The cycle route follows the river.';
+    // A renamed approval requires a fresh comparison, even with the same ID.
+    $renamed = $catalog;
+    $renamed[$id]['name'] = 'Revised network';
+    $this->config('arcgis.settings')->set('catalog', $renamed)->save();
     $this->submitForm(['alternative' => $description], 'Preview replacement');
-    $assert->elementExists('css', 'figure[data-arcgis-auto="0"]');
+    $assert->buttonNotExists('Save unpublished draft');
+    $this->config('arcgis.settings')->set('catalog', $catalog)->save();
+    $this->drupalGet($path);
+    $this->submitForm(['alternative' => $description], 'Preview replacement');
+    $assert->elementExists('css', '.content-doctor-comparison figure[data-arcgis-auto="0"]');
+    $assert->elementTextContains('css', '.content-doctor-comparison', $description);
     $this->submitForm([], 'Revise description');
     $assert->fieldValueEquals('alternative', $description);
     $this->submitForm([], 'Preview replacement');
