@@ -6,12 +6,16 @@ use Drupal\content_doctor\Comparison;
 use Drupal\content_doctor\Conversion;
 use Drupal\content_doctor\Inspector;
 use Drupal\content_doctor\ReviewLog;
+use Drupal\Core\Access\AccessResult;
+use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Datetime\DateFormatterInterface;
 use Drupal\Core\Form\FormBase;
 use Drupal\Core\Form\FormStateInterface;
+use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\Url;
 use Drupal\node\NodeInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
+use Symfony\Component\HttpFoundation\Request;
 
 /**
  * Reviews safe diagnostics without rendering the original field or its URL.
@@ -43,6 +47,15 @@ final class Review extends FormBase {
   }
 
   /**
+   * Checks the requested translation even when the route uses another language.
+   */
+  public static function access(NodeInterface $candidate, AccountInterface $account, ?Request $request = NULL): AccessResultInterface {
+    $language = $request?->query->get('translation') ?? $candidate->language()->getId();
+    $allowed = $candidate->hasTranslation($language) && $candidate->getTranslation($language)->access('view', $account);
+    return ($allowed ? AccessResult::allowed() : AccessResult::forbidden())->setCacheMaxAge(0);
+  }
+
+  /**
    * {@inheritdoc}
    */
   public function getFormId(): string {
@@ -62,12 +75,8 @@ final class Review extends FormBase {
       '#title' => $this->t('Back to Content Doctor'),
       '#url' => Url::fromRoute('content_doctor.report', [], ['query' => $filters]),
     ];
-    if (!$candidate || !$this->inspector->canReview($candidate)) {
+    if (!$candidate) {
       $form['unavailable'] = ['#plain_text' => $this->t('This review is unavailable.')];
-      return $form;
-    }
-    if (isset($filters['revision']) && $filters['revision'] !== (string) $candidate->getRevisionId()) {
-      $form['unavailable'] = ['#plain_text' => $this->t('This revision is unavailable. Return to the report to check the current revision.')];
       return $form;
     }
     $requested = $this->getRequest()->query->get('translation', $candidate->language()->getId());
@@ -76,6 +85,10 @@ final class Review extends FormBase {
       return $form;
     }
     $candidate = $candidate->getTranslation($requested);
+    if (isset($filters['revision']) && $filters['revision'] !== (string) $candidate->getRevisionId()) {
+      $form['unavailable'] = ['#plain_text' => $this->t('This revision is unavailable. Return to the report to check the current revision.')];
+      return $form;
+    }
     $form['heading'] = ['#markup' => $this->t('<h2>@title</h2>', ['@title' => $candidate->label()])];
     $languages = $candidate->getTranslationLanguages();
     if (count($languages) > 1) {

@@ -323,6 +323,11 @@ final class AccessPolicyTest extends KernelTestBase {
       $this->assertCount(1, $rows);
       $this->assertCount(1, $hosts);
     }
+    // The published host remains reviewable when its source is withdrawn.
+    $other->setUnpublished()->save();
+    [$rows, $hosts] = $read();
+    $this->assertSame([(int) $other->id()], array_keys($hosts));
+    $this->assertSame('French related', current($hosts)->label());
     $other->getTranslation('fr')->setUnpublished()->save();
     [$rows, $hosts] = $read();
     $this->assertCount(1, $rows);

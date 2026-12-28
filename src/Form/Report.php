@@ -64,7 +64,7 @@ final class Report extends FormBase {
     $form['#cache']['max-age'] = 0;
     $form['#attached']['library'][] = 'content_doctor/review';
     $form['#attributes']['class'][] = 'content-doctor';
-    $form['scope'] = ['#markup' => $this->t('<p>Each page checks up to 25 accessible items, including translations. Review a finding before making changes. Scanning does not save or publish content.</p>')];
+    $form['scope'] = ['#markup' => $this->t('<p>Each page checks up to 25 accessible items, including published translations. Review a finding before making changes. Scanning does not save or publish content.</p>')];
     $form['filters'] = [
       '#type' => 'container',
       '#attributes' => ['class' => ['form--inline', 'content-doctor-filters']],
@@ -110,7 +110,13 @@ final class Report extends FormBase {
       '#url' => Url::fromRoute('content_doctor.report'),
     ];
     $storage = $this->manager->getStorage('node');
-    $query = $storage->getQuery()->accessCheck(TRUE)->sort('nid', 'DESC')->pager(25, 0);
+    // Keep status and title in the same condition group so the matching
+    // translation must be published before the pager counts the node.
+    $query = $storage->getQuery()
+      ->accessCheck(TRUE)
+      ->condition('status', 1)
+      ->sort('nid', 'DESC')
+      ->pager(25, 0);
     if ($title !== '') {
       $query->condition('title', $title, 'CONTAINS');
     }
@@ -129,14 +135,15 @@ final class Report extends FormBase {
     $incomplete = FALSE;
     $rows = [];
     foreach ($storage->loadMultiple($query->execute()) as $node) {
-      if (!$this->inspector->canReview($node)) {
-        continue;
-      }
-      $count++;
+      $checked = FALSE;
       $labels = [];
       $matches = [];
       foreach (array_keys($node->getTranslationLanguages()) as $lang) {
         $translation = $node->getTranslation($lang);
+        if (!$this->inspector->canReview($translation)) {
+          continue;
+        }
+        $checked = TRUE;
         foreach ($this->inspector->review($translation, $limited) as $finding) {
           foreach ($finding['codes'] as $code) {
             if ($this->inspector->matches([$code], $rule, $severity)) {
@@ -147,6 +154,9 @@ final class Report extends FormBase {
           }
         }
         $incomplete = $incomplete || $limited;
+      }
+      if ($checked) {
+        $count++;
       }
       if ($labels) {
         $groups = [];
@@ -159,6 +169,8 @@ final class Report extends FormBase {
           }
         }
         // Each visible match gets one link, even with multiple findings.
+        // The source language can be unpublished or inaccessible.
+        $first = reset($matches);
         $single = count($matches) === 1;
         $links = [];
         foreach ($matches as $lang => $translation) {
@@ -171,16 +183,16 @@ final class Report extends FormBase {
                 '@title' => $translation->label(),
                 '@language' => $translation->language()->getName(),
               ]),
-            '#url' => Url::fromRoute('content_doctor.review', ['candidate' => $node->id()], ['query' => $query]),
+            '#url' => Url::fromRoute('content_doctor.review', ['candidate' => $translation->id()], ['query' => $query]),
           ];
         }
         $languages = $single
           ? ['#plain_text' => array_key_first($matches)]
           : ['#theme' => 'item_list', '#items' => $links];
         $rows[] = [
-          ['data' => $single ? $links[0] : ['#plain_text' => $node->label()]],
+          ['data' => $single ? $links[0] : ['#plain_text' => $first->label()]],
           ['data' => $languages],
-          $node->getRevisionId(),
+          $first->getRevisionId(),
           ['data' => ['#theme' => 'item_list', '#items' => $groups]],
         ];
       }

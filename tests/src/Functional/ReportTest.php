@@ -248,6 +248,82 @@ final class ReportTest extends BrowserTestBase {
   }
 
   /**
+   * Reviews published translations without displaying the unpublished source.
+   */
+  public function testPublishedTranslationsWithoutSource(): void {
+    $this->container->get('module_installer')->install(['language']);
+    ConfigurableLanguage::createFromLangcode('fr')->save();
+    ConfigurableLanguage::createFromLangcode('es')->save();
+    $this->drupalPlaceBlock('system_main_block');
+    $this->drupalCreateContentType(['type' => 'article']);
+    $values = ['body' => ['value' => '<img>'], 'status' => 1];
+    $node = $this->drupalCreateNode([
+      'type' => 'article',
+      'langcode' => 'en',
+      'title' => 'Hidden source',
+      'status' => 0,
+    ] + $values);
+    $node->addTranslation('fr', ['title' => 'Fleuve'] + $values);
+    $node->addTranslation('es', ['title' => 'Rio'] + $values);
+    $node->save();
+    $this->drupalLogin($this->drupalCreateUser(['access content', 'review content doctor findings']));
+    $path = 'admin/content/content-doctor';
+    $this->drupalGet($path);
+    $assert = $this->assertSession();
+    $assert->linkExists('Review Fleuve (French)');
+    $assert->linkExists('Review Rio (Spanish)');
+    $assert->responseNotContains('Hidden source');
+    $this->clickLink('Review Fleuve (French)');
+    $assert->statusCodeEquals(200);
+    $assert->elementExists('xpath', '//h2[normalize-space(.)="Fleuve"]');
+    $assert->responseNotContains('Hidden source');
+    $this->clickLink('Review Spanish');
+    $assert->elementExists('xpath', '//h2[normalize-space(.)="Rio"]');
+    $this->drupalGet($path . '/' . $node->id(), ['query' => ['translation' => 'en']]);
+    $assert->statusCodeEquals(403);
+    $assert->responseNotContains('Hidden source');
+  }
+
+  /**
+   * Applies publication to the matching title before counting and paging.
+   */
+  public function testPublishedTitlePager(): void {
+    $this->container->get('module_installer')->install(['language']);
+    ConfigurableLanguage::createFromLangcode('fr')->save();
+    $this->drupalPlaceBlock('system_main_block');
+    $this->drupalCreateContentType(['type' => 'article']);
+    $reviewer = $this->drupalCreateUser([
+      'access content',
+      'review content doctor findings',
+      'view own unpublished content',
+    ]);
+    $values = [
+      'type' => 'article',
+      'uid' => $reviewer->id(),
+      'langcode' => 'en',
+      'body' => ['value' => '<img>'],
+    ];
+    $this->drupalCreateNode(['title' => 'Route published', 'status' => 1] + $values);
+    $node = $this->drupalCreateNode(['title' => 'Other article', 'status' => 1] + $values);
+    $node->addTranslation('fr', ['title' => 'Route hidden', 'status' => 0]);
+    $node->save();
+    for ($i = 0; $i < 25; $i++) {
+      $this->drupalCreateNode(['title' => 'Route draft ' . $i, 'status' => 0] + $values);
+    }
+    $this->drupalLogin($reviewer);
+    $path = 'admin/content/content-doctor';
+    $this->drupalGet($path, ['query' => ['title' => 'Route']]);
+    $assert = $this->assertSession();
+    $assert->pageTextContains('Checked on this page: 1. Matching items: 1.');
+    $assert->linkExists('Review Route published');
+    $assert->linkNotExists('Review Other article');
+    $assert->linkNotExists('Next page');
+    $this->drupalGet($path, ['query' => ['title' => 'Route hidden']]);
+    $assert->pageTextContains('Checked on this page: 0. Matching items: 0.');
+    $assert->linkNotExists('Review Other article');
+  }
+
+  /**
    * Rechecks access without a cache rebuild and keeps Help from saving content.
    */
   public function testHelpAndPermissionChange(): void {

@@ -199,7 +199,7 @@ final class Inspector {
         $path = [...$trail, [$field, $delta + 1, $parent->getFieldDefinition($field)->getLabel()]];
         $findings = $this->inspect($translation);
         if ($findings && $hosts !== NULL && $lookups > 0 && $references > 0
-          && $translation->isDefaultRevision() && $translation->getUntranslated()->access('view')) {
+          && $translation->isDefaultRevision()) {
           $this->collectHosts($entity, $translation, $hosts, $references, $lookups, $checked);
         }
         foreach ($findings as $result) {
@@ -265,7 +265,7 @@ final class Inspector {
         $this->manager->getAccessControlHandler($type)->resetCache();
         $entity = $this->manager->getStorage($type)->loadUnchanged($id);
         if (!$entity instanceof ContentEntityInterface || !$entity->hasTranslation($language)
-          || $entity->getRevisionId() != $source['source_vid'] || !$entity->access('view')) {
+          || $entity->getRevisionId() != $source['source_vid']) {
           continue;
         }
         $host = $entity->getTranslation($language);

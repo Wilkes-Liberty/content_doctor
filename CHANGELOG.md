@@ -2,12 +2,12 @@
 
 ## 1.0.0-beta1
 
-Reports and reviews stay on published translations, including when a
-reviewer can view unpublished content. Operator inventory still includes
-unpublished default revisions. Help, the optional review tour and the
-report styles cover cancellation, keyboard focus, reduced motion and
-narrow viewports. Site priority overrides survive later configuration
-changes.
+Title searches and page counts exclude unpublished translations. Reviewers
+can open published translations even when the original is unpublished.
+The operator inventory still includes unpublished default revisions.
+Help, the optional review tour and the report styles cover cancellation,
+keyboard focus, reduced motion and narrow viewports. Site priority
+overrides survive later configuration changes.
 
 A thousand-node inventory stays in 50-item batches, and an interrupted
 Drush scan resumes from the last completed ID. The report pages 25
