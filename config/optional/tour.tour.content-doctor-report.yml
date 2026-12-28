@@ -17,11 +17,11 @@ tips:
     label: 'Narrow the list'
     weight: 1
     selector: .content-doctor-filters
-    body: '<p>Search by title or choose a finding and priority. The last two filters apply only to the current page. Check the next page for more matches.</p>'
+    body: '<p>Search by title or revision ID when those fields are available. Filter the current page by finding or priority. Check the next page for more matches.</p>'
   inspect-results:
     id: inspect-results
     plugin: text
     label: 'Open the affected translation'
     weight: 2
     selector: .content-doctor-results
-    body: '<p>Open Review to see affected fields. The first matching language opens first. Diagnostics leave the content unchanged.</p>'
+    body: '<p>For one match, follow the title link. For several matches, choose a translation under Languages. Use Back to Content Doctor to return to the same page and filters.</p>'

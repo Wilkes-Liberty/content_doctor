@@ -5,13 +5,14 @@ and mirror the development branch and release tags to Drupal.org for packaging.
 
 Search the [Drupal.org issue queue](https://git.drupalcode.org/project/content_doctor/-/work_items)
 before reporting a bug or proposing a feature. Include the Drupal, PHP and
-module versions, steps to reproduce and the expected result. Report suspected
+module versions, steps to reproduce the problem, what you expected and
+what happened. Report suspected
 vulnerabilities privately through the project's confidential reporting link.
 Keep credentials, user data and private site details out of reports.
 
 ## Submit a change
 
-1. Start from the latest `1.x` and use a topic branch referencing the issue.
+1. Start from the latest `1.x` and use a topic branch named for the issue.
 2. Follow [Drupal coding standards](https://www.drupal.org/docs/develop/standards).
    Cover changed behavior with a regression test. Check permissions, cache
    invalidation and keyboard access where relevant.

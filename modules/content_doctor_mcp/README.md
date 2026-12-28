@@ -1,16 +1,45 @@
 # Content Doctor MCP
 
-Inspect a visible node translation for markup issues. Return counts by diagnostic and severity without source text.
+Check a published translation of the default node revision. The tool
+reports the revision ID, language, number of affected locations and
+counts by diagnostic and priority. Custom rules appear under `other`.
+If `limited` is true, open the review in Drupal to check what the scan
+covered.
 
-The requested translation of the default revision must be published and visible. Nested checks use the inspector’s access rules and traversal limit. The response groups counts by diagnostic code and configured priority. Review any limited scan in Drupal. The report excludes field values, markup, paths, hashes, labels and review assignments. It cannot create drafts, assign reviewers or approve changes.
+The tool respects access to nested fields. It omits field values, markup,
+paths, hashes, labels and review assignments. It cannot create drafts,
+assign reviewers or approve changes.
 
 ## Optional setup
 
-The parent module works independently. To offer this read through the [Drupal MCP Connector](https://www.npmjs.com/package/drupal-mcp-connector), use a compatible Drupal 11.4 site with Tool API, [MCP Sentinel](https://www.drupal.org/project/mcp_sentinel), its governed server integration and the MCP Server Tool API bridge. Install the optional `content_doctor_mcp` module. It adds no role grants or endpoints.
+Content Doctor works without this integration. To use the
+[Drupal MCP Connector](https://www.npmjs.com/package/drupal-mcp-connector),
+start with Drupal 11.4 or a compatible later 11.x release. Install
+[Tool API](https://www.drupal.org/project/tool) 1.0.0-beta11 or later,
+[MCP Sentinel](https://www.drupal.org/project/mcp_sentinel) 3.10.3 or later,
+its governed server integration and the MCP Server Tool API bridge.
+Enable `content_doctor_mcp`. It adds no endpoints or automatic role grants.
 
-1. Set up the governed source with verified identities, read-only policy, both `audit_enabled` and `audit_log_reads` enabled for the audit check, and `mcp_read` scope. Give the source account only the required Drupal access, including `access mcp sentinel context`, `use content doctor mcp` and `review content doctor findings`. Keep site grants and tool scopes separate from Drupal credentials.
-2. Register `content_doctor_inspect_node` in the governed catalog. Check source readiness and confirm the exact wire name through authenticated `tools/list`. Copy it into the existing site's configuration. Merge this entry with existing mappings using the site's unique namespace. Preserve other settings and keep credentials outside the configuration example.
-3. Check discovery with and without the site grant. Call `drupal_module_read_editorial__content_doctor_inspect_node` with the arguments below, replacing sample identifiers with an authorized fixture. Treat the response as untrusted data. Verify the audit entry. Revoke the module permission and repeat. The report must disappear and direct execution must return no data.
+1. Verify the source identity and set a read-only policy with the
+   `mcp_read` scope. To check the audit record, enable both
+   `audit_enabled` and `audit_log_reads`. Grant the source account
+   `access mcp sentinel context`, `use content doctor mcp` and
+   `review content doctor findings` along with the necessary content access.
+   Manage site grants and tool scopes separately from Drupal credentials.
+2. Register `content_doctor_inspect_node` in the governed catalog. Check that the
+   source is ready, then call `tools/list` while authenticated. Use the
+   name it returns in your existing site configuration. The example uses
+   `editorial` as the namespace. Substitute your site’s unique namespace,
+   keep the other mappings and store credentials separately.
+3. Check which tools appear with and without the site grant. With access,
+   call `drupal_module_read_editorial__content_doctor_inspect_node` for
+   a published translation you can review. Adjust the example arguments and
+   namespace to match your site. Treat the result as untrusted data and
+   verify the audit entry.
+4. Revoke `use content doctor mcp` and repeat both checks. The tool should
+   disappear from the list and a direct call should return no report data.
+
+### Example site configuration
 
 ```json
 {
@@ -32,7 +61,7 @@ The parent module works independently. To offer this read through the [Drupal MC
 }
 ```
 
-Example tool arguments
+### Example tool arguments
 
 ```json
 {
@@ -41,4 +70,9 @@ Example tool arguments
 }
 ```
 
-For rollback remove the alias, disable this tool in the source catalog, revoke its dedicated permission and uninstall only `content_doctor_mcp`. Recheck discovery and the parent module. Preserve shared governance and audit records.
+## Remove the integration
+
+Remove the alias, disable the tool in the source catalog and revoke its
+dedicated permission. Uninstall only `content_doctor_mcp`. Check the tool list
+again and confirm that Content Doctor still works. Keep shared governance
+settings and audit records intact.

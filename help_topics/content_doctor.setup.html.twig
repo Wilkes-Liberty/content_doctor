@@ -3,22 +3,23 @@ label: 'Reviewing stored content safely'
 top_level: true
 ---
 {% set destination %}{% trans %}Content Doctor{% endtrans %}{% endset %}
-<p>{% trans %}Open each step as you work. Use the link below the steps to check your setup if you have access.{% endtrans %}</p>
+<p>{% trans %}Use Content Doctor to find stored markup that may need attention. Running diagnostics leaves your content unchanged.{% endtrans %}</p>
 <details open>
   <summary>{% trans %}1. Choose reviewers{% endtrans %}</summary>
   <p>{% trans %}Grant the review permission only to trusted reviewers. Keep editing and publishing permissions separate.{% endtrans %}</p>
 </details>
 <details>
   <summary>{% trans %}2. Narrow the results{% endtrans %}</summary>
-  <p>{% trans %}Open the report below. Enter part of a title and run diagnostics. Choose a finding or review priority to filter the current batch of up to 25 accessible nodes. Check the next page as needed.{% endtrans %}</p>
+  <p>{% trans %}Open Content Doctor under Content. If you can search by title or revision ID, use either to narrow the search. Each page checks up to 25 accessible nodes. Filter that page by finding or review priority, then check the next page for more matches.{% endtrans %}</p>
 </details>
 <details>
   <summary>{% trans %}3. Review before editing{% endtrans %}</summary>
-  <p>{% trans %}Choose the affected language. Check the path, field and item number. Review shared content at its source. A finding can be intentional. For a proposed visualization replacement compare its data, controls and text alternative with the original. Cancel if functionality would be lost.{% endtrans %}</p>
+  <p>{% trans %}If one translation matches, follow the title link. If several match, choose the translation under Languages. Back to Content Doctor returns you to the same page with your filters intact.{% endtrans %}</p>
+  <p>{% trans %}Check the path, field and item number. Review shared content at its source. Before replacing a visualization, compare its data, controls and text alternative with the original. Cancel if readers would lose a feature they need.{% endtrans %}</p>
 </details>
 <details>
   <summary>{% trans %}4. Verify the revision{% endtrans %}</summary>
   <p>{% trans %}If your site records diagnostic reviews, assign the translation to yourself and record a scan. Ask a different reviewer to approve the findings. Approval never publishes a change.{% endtrans %}</p>
-  <p>{% trans %}Review the unpublished revision with the content owner. Check that other translations and the published URL are unchanged. After publication run diagnostics again. Earlier revisions may still contain the original markup.{% endtrans %}</p>
+  <p>{% trans %}Review the unpublished revision with the content owner. Check that other translations and the published URL are unchanged. After publication, run diagnostics again. Earlier revisions may still contain the original markup.{% endtrans %}</p>
 </details>
 <p>{{ help_route_link(destination, 'content_doctor.report') }}</p>
