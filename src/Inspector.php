@@ -266,12 +266,12 @@ final class Inspector {
         if (!$this->canReview($host) || !$this->referencesTarget($host, $source['field_name'], $target, $remaining)) {
           continue;
         }
-        if ($host instanceof NodeInterface) {
-          $hosts[$id] = $host;
-        }
-        else {
+        if ($type === 'paragraph') {
           // Entity Usage 2.x tracks a nested Paragraph as an individual source.
           $pending[] = $host;
+        }
+        elseif ($host instanceof NodeInterface) {
+          $hosts[$id] = $host;
         }
       }
     }

@@ -22,6 +22,8 @@ use Psr\Log\LoggerInterface;
 
 /**
  * Exercises the optional integration with real reviews and Audit Chain.
+ *
+ * @group content_doctor
  */
 #[Group('content_doctor')]
 #[RunTestsInSeparateProcesses]
