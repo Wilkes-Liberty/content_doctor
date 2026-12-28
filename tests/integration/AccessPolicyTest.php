@@ -127,10 +127,13 @@ final class AccessPolicyTest extends KernelTestBase {
     $node->save();
     $report = fn() => Report::create($this->container)->buildForm([], new FormState());
     $review = fn() => Review::create($this->container)->buildForm([], new FormState(), $node);
-    $inventory = fn() => iterator_to_array($this->container->get(Inspector::class)->inventory(['node']));
+    $assertInventory = function (int $expected): void {
+      $items = $this->container->get(Inspector::class)->inventory(['node']);
+      $this->assertCount($expected, iterator_to_array($items));
+    };
     $this->assertCount(1, $report()['results']['#rows']);
     $this->assertCount(1, $review()['findings']['#rows']);
-    $this->assertCount(1, $inventory());
+    $assertInventory(1);
     if (!$this->container->get('extension.list.module')->exists('field_guard')) {
       return;
     }
@@ -160,24 +163,24 @@ final class AccessPolicyTest extends KernelTestBase {
     $role->revokePermission('approve content doctor reviews')->save();
     $this->assertEmpty($report()['results']['#rows']);
     $protect('langcode');
-    $this->assertEmpty($inventory());
+    $assertInventory(0);
     $this->assertArrayHasKey('unavailable', $review());
     $protect('vid');
     $this->assertFalse($report()['filters']['revision']['#access']);
     $this->assertArrayHasKey('unavailable', $review());
-    $this->assertEmpty($inventory());
+    $assertInventory(0);
     $protect('field_copy');
-    $this->assertEmpty($inventory());
+    $assertInventory(0);
     $this->assertEmpty($review()['findings']['#rows']);
     $role->grantPermission('approve content doctor reviews')->save();
     $this->assertCount(1, $review()['findings']['#rows']);
-    $this->assertCount(1, $inventory());
+    $assertInventory(1);
     $role->revokePermission('approve content doctor reviews')->save();
-    $this->assertEmpty($inventory());
+    $assertInventory(0);
     $this->container->get('module_installer')->uninstall(['field_guard']);
     $this->asReviewer();
     $this->assertCount(1, $report()['results']['#rows']);
-    $this->assertCount(1, $inventory());
+    $assertInventory(1);
   }
 
   /**
@@ -276,11 +279,12 @@ final class AccessPolicyTest extends KernelTestBase {
     $rows = $usage->listSources($block, FALSE, 5);
     $this->assertContains('fr', array_column($rows, 'source_langcode'));
     $translation = $first->getTranslation('fr');
-    $hosts = [];
-    $read = function () use ($translation, &$hosts): array {
-      return $this->container->get(Inspector::class)->review($translation, $limited, $hosts);
+    $read = function () use ($translation): array {
+      $hosts = [];
+      $results = $this->container->get(Inspector::class)->review($translation, $limited, $hosts);
+      return [$results, $hosts];
     };
-    $rows = $read();
+    [$rows, $hosts] = $read();
     $this->assertCount(1, $rows);
     $this->assertCount(3, $rows[0]['trail']);
     $this->assertSame([(int) $other->id()], array_keys($hosts));
@@ -292,10 +296,12 @@ final class AccessPolicyTest extends KernelTestBase {
     $this->assertSame(['translation' => 'fr', 'revision' => $other->getRevisionId()], $link['#url']->getOption('query'));
     $role = Role::load('reader');
     $role->revokePermission('access entity usage statistics')->save();
-    $this->assertCount(1, $read());
+    [$rows, $hosts] = $read();
+    $this->assertCount(1, $rows);
     $this->assertSame([], $hosts);
     $role->grantPermission('access entity usage statistics')->save();
-    $this->assertCount(1, $read());
+    [$rows, $hosts] = $read();
+    $this->assertCount(1, $rows);
     $this->assertCount(1, $hosts);
     $this->assertSame([], $this->container->get(Inspector::class)->review($first));
     if ($this->container->get('extension.list.module')->exists('field_guard')) {
@@ -304,22 +310,27 @@ final class AccessPolicyTest extends KernelTestBase {
       $guard = $this->config('field_guard.settings');
       foreach (['field_sections', 'title'] as $name) {
         $guard->set('protected', ['node' => ['related' => [$name => ['view' => 'approve content doctor reviews']]]])->save();
-        $this->assertCount(1, $read());
+        [$rows, $hosts] = $read();
+        $this->assertCount(1, $rows);
         $this->assertSame([], $hosts);
       }
       $guard->set('protected', ['paragraph' => ['section' => ['field_inner' => ['view' => 'approve content doctor reviews']]]])->save();
-      $this->assertSame([], $read());
+      [$rows, $hosts] = $read();
+      $this->assertSame([], $rows);
       $this->assertSame([], $hosts);
       $guard->set('protected', [])->save();
-      $this->assertCount(1, $read());
+      [$rows, $hosts] = $read();
+      $this->assertCount(1, $rows);
       $this->assertCount(1, $hosts);
     }
     $other->getTranslation('fr')->setUnpublished()->save();
-    $this->assertCount(1, $read());
+    [$rows, $hosts] = $read();
+    $this->assertCount(1, $rows);
     $this->assertSame([], $hosts);
     $this->container->get('module_installer')->uninstall(['entity_usage']);
     $this->asReviewer();
-    $this->assertCount(1, $read());
+    [$rows, $hosts] = $read();
+    $this->assertCount(1, $rows);
     $this->assertSame([], $hosts);
   }
 

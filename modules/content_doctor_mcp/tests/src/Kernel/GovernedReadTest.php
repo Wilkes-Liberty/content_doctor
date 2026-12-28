@@ -19,6 +19,8 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Verifies catalog and invocation decisions for a non-admin account.
+ *
+ * @group content_doctor
  */
 #[Group('content_doctor')]
 #[RunTestsInSeparateProcesses]

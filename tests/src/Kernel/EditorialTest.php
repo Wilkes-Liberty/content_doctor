@@ -119,6 +119,7 @@ final class EditorialTest extends KernelTestBase {
     $store = $this->container->get('entity_type.manager')->getStorage('node');
     $published = $store->loadUnchanged($node->id());
     $draft = $store->loadRevision($store->getLatestRevisionId($node->id()));
+    $this->assertInstanceOf(NodeInterface::class, $draft);
     $this->assertEquals($node->getRevisionId(), $published->getRevisionId());
     $this->assertSame('Fleuve', $draft->getTranslation('fr')->get('field_article')->value);
     $this->assertFalse($draft->getTranslation('fr')->isPublished());
@@ -173,7 +174,8 @@ final class EditorialTest extends KernelTestBase {
     $this->config('arcgis.settings')->set('catalog', $catalog)->save();
     $this->assertTrue($converter->save((int) $node->id(), $plan['digest'], 'Fleuve', 'fr'));
     $draft = $store->loadRevision($store->getLatestRevisionId($node->id()));
-    $this->assertSame('Fleuve', $draft->getTranslation('fr')->get('field_map')->alternative);
+    $this->assertInstanceOf(NodeInterface::class, $draft);
+    $this->assertSame('Fleuve', $draft->getTranslation('fr')->get('field_map')->getValue()[0]['alternative']);
     $this->assertTrue($draft->get('field_map')->isEmpty());
     $this->assertSame($html, $draft->get('field_article')->value);
     $this->assertSame($html, $store->loadUnchanged($node->id())->getTranslation('fr')->get('field_article')->value);
@@ -247,8 +249,9 @@ final class EditorialTest extends KernelTestBase {
     $this->assertTrue($converter->save((int) $node->id(), $plan['digest'], 'Annual totals'));
     $store = $this->container->get('entity_type.manager')->getStorage('node');
     $draft = $store->loadRevision($store->getLatestRevisionId($node->id()));
+    $this->assertInstanceOf(NodeInterface::class, $draft);
     $this->assertSame('summary_report/annual', $draft->get('field_map')->value);
-    $this->assertSame('request', $draft->get('field_map')->loading);
+    $this->assertSame('request', $draft->get('field_map')->getValue()[0]['loading']);
     $this->assertStringContainsString('href="' . $item . '"', $draft->get('field_article')->value);
     $this->assertFalse($draft->isPublished());
     $this->assertSame($node->get('field_article')->value, $store->loadUnchanged($node->id())->get('field_article')->value);
@@ -261,6 +264,7 @@ final class EditorialTest extends KernelTestBase {
     $scenePlan = $converter->plan($sceneNode);
     $this->assertTrue($converter->save((int) $sceneNode->id(), $scenePlan['digest'], 'River terrain'));
     $draft = $store->loadRevision($store->getLatestRevisionId($sceneNode->id()));
+    $this->assertInstanceOf(NodeInterface::class, $draft);
     $this->assertSame('arcgis_item/' . $id, $draft->get('field_map')->value);
     $this->assertFalse($draft->isPublished());
     $this->assertSame($sceneNode->get('field_article')->value, $store->loadUnchanged($sceneNode->id())->get('field_article')->value);
