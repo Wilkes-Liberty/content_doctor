@@ -22,7 +22,8 @@ Keep credentials, user data and private site details out of reports.
    ```sh
    module=web/modules/contrib/content_doctor
    vendor/bin/phpcs --standard=Drupal,DrupalPractice --extensions=php,module,inc,install,test,profile,theme,yml "$module"
-   vendor/bin/phpunit -c web/core/phpunit.xml.dist "$module/tests/src"
+   vendor/bin/phpunit -c web/core/phpunit.xml.dist "$module/tests"
+   vendor/bin/phpunit -c web/core/phpunit.xml.dist "$module/modules"
    ```
 
 4. Open a pull request against `1.x`. Link the Drupal.org issue, explain

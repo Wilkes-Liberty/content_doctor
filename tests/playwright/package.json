@@ -1,0 +1,11 @@
+{
+  "name": "content-doctor-reviewer-chrome",
+  "private": true,
+  "description": "Headless keyboard, viewport and reduced-motion checks for Content Doctor.",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.57.0"
+  }
+}
