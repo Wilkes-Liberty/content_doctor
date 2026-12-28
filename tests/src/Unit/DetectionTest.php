@@ -7,7 +7,7 @@ use Drupal\content_doctor\Markup;
 use Drupal\Tests\UnitTestCase;
 
 /**
- * Covers detection boundaries and conservative public map matching.
+ * Covers detection boundaries and conservative native viewer matching.
  *
  * @group content_doctor
  */
@@ -24,8 +24,53 @@ final class DetectionTest extends UnitTestCase {
     $this->assertTrue(Markup::hasCode('<?php example ?>'));
     $this->assertSame(['alternative'], Markup::findings('<img>'));
     $this->assertSame([], Markup::findings('<img alt="">'));
+    // Outdated markup needs editorial attention but runs no code.
+    foreach (['<center>Text</center>', '<p align="left">Text</p>', '<table bgcolor="#fff"></table>'] as $outdated) {
+      $this->assertSame(['deprecated'], Markup::findings($outdated));
+      $this->assertFalse(Markup::hasCode($outdated));
+    }
+    $this->assertSame([], Markup::findings('<div data-align="left" class="center">Text</div>'));
+    $this->assertTrue(Markup::hasCode('<applet code="example"></applet>'));
+    // Descriptions are never followed as URLs.
+    $this->assertSame([], Markup::findings('<img alt="Data: annual totals"><p title="JavaScript: a primer">Text</p>'));
+    $this->assertSame([], Markup::findings('<table aria-label="Data: by state" summary="Data: 2024"></table>'));
+    foreach (['src', 'href', 'action', 'formaction', 'poster', 'xlink:href', 'data-url'] as $name) {
+      $this->assertSame(['scheme'], Markup::findings('<div ' . $name . '="data:text/html,x"></div>'));
+    }
+    foreach ([
+      '<video poster="http://example.org/a.png"></video>',
+      '<form action="http://example.org/"></form>',
+      '<img alt="" srcset="/a.png 1x, http://example.org/b.png 2x">',
+    ] as $insecure) {
+      $this->assertSame(['http'], Markup::findings($insecure));
+    }
     $this->assertNull(Markup::extract('<iframe src="https://example.org/?%74oken=value"></iframe>'));
     $this->assertNull(Markup::extract('<iframe src="https://example.org/"></iframe><iframe></iframe>'));
+  }
+
+  /**
+   * Distinguishes embedded resources from ordinary navigation.
+   */
+  public function testRemoteResources(): void {
+    $this->assertSame([], Markup::findings('<a href="https://example.org/">Guide</a>'));
+    $this->assertSame(['remote'], Markup::findings('<img alt="" src="//example.org/chart.png">'));
+    $this->assertContains('remote', Markup::findings('<link rel="stylesheet" href="https://example.org/site.css">'));
+    $this->assertContains('frame_label', Markup::findings('<iframe title=" " src="/map"></iframe>'));
+    $this->assertSame(['iframe'], Markup::findings('<iframe title="Park" src="/map"></iframe>'));
+    $this->assertContains('scheme', Markup::findings('<img alt="" srcset="/a 1x, data:image/png,x 2x">'));
+    $this->assertFalse(Markup::hasCode('<img alt="Lake" src="https://example.org/lake.jpg">'));
+  }
+
+  /**
+   * Both filters must apply to the same code on mixed-content fields.
+   */
+  public function testSeverityFilter(): void {
+    $codes = Markup::findings('<script>sample</script><img>');
+    $this->assertTrue(Markup::matches($codes, 'script', 'high'));
+    $this->assertTrue(Markup::matches($codes, 'alternative', 'medium'));
+    $this->assertFalse(Markup::matches($codes, 'alternative', 'high'));
+    $this->assertFalse(Markup::matches($codes, '', 'low'));
+    $this->assertTrue(Markup::matches(['custom'], '', 'medium'));
   }
 
   /**
@@ -53,6 +98,22 @@ final class DetectionTest extends UnitTestCase {
     $this->assertNull(Arcgis::map(str_replace('mapviewer', 'dashboards', $url)));
     $this->assertSame('-3,1,5,7', Arcgis::extent($url . '&extent=-3,1,5,7', $id));
     $this->assertSame('', Arcgis::extent($url . '&extent=0,0,5,94', $id));
+  }
+
+  /**
+   * Checks native scene paths and rejects ambiguous IDs and applications.
+   */
+  public function testScene(): void {
+    $id = str_repeat('b', 32);
+    $url = 'https://www.arcgis.com/home/webscene/viewer.html?webscene=' . $id;
+    $this->assertSame($id, Arcgis::scene($url));
+    $this->assertNull(Arcgis::map($url));
+    $this->assertNull(Arcgis::scene($url . '&webscene=' . $id));
+    $this->assertNull(Arcgis::scene($url . '&%77ebscene=' . $id));
+    $this->assertNull(Arcgis::scene(str_replace('/home/webscene/viewer.html', '/apps/instant/3dviewer/index.html', $url)));
+    $this->assertNull(Arcgis::scene(str_replace('arcgis.com', 'arcgis.com.example.org', $url)));
+    $this->assertTrue(Arcgis::isOnline('https://EXPERIENCE.ARCGIS.COM./experience/' . $id));
+    $this->assertFalse(Arcgis::isOnline('https://arcgis.com.example.org/'));
   }
 
 }

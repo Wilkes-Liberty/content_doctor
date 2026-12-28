@@ -1,0 +1,8 @@
+name: 'Content Doctor Audit Chain'
+type: module
+description: 'Record completed diagnostic review actions in Audit Chain.'
+package: Content
+core_version_requirement: ^11.4
+dependencies:
+  - content_doctor:content_doctor
+  - audit_chain:audit_chain (>=1.14.2)

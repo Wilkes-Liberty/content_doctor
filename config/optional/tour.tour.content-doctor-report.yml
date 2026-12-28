@@ -1,0 +1,27 @@
+langcode: en
+status: true
+dependencies:
+  module:
+    - content_doctor
+    - tour
+id: content-doctor-report
+label: 'Find content to review'
+module: content_doctor
+routes:
+  -
+    route_name: content_doctor.report
+tips:
+  choose-filters:
+    id: choose-filters
+    plugin: text
+    label: 'Narrow the list'
+    weight: 1
+    selector: .content-doctor-filters
+    body: '<p>Search by title or choose a finding and priority. The last two filters apply only to the current page. Check the next page for more matches.</p>'
+  inspect-results:
+    id: inspect-results
+    plugin: text
+    label: 'Open the affected translation'
+    weight: 2
+    selector: .content-doctor-results
+    body: '<p>Open Review to see affected fields. The first matching language opens first. Diagnostics leave the content unchanged.</p>'

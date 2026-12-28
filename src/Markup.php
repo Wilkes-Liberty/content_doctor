@@ -10,9 +10,38 @@ use Drupal\Component\Utility\Html;
 final class Markup {
 
   /**
-   * Returns distinct observations. This detector is not an HTML sanitizer.
+   * Attributes that hold plain text for readers.
    */
-  public static function findings(string $html): array {
+  private const TEXT = ['abbr', 'alt', 'label', 'placeholder', 'summary', 'title'];
+
+  /**
+   * Attributes that link to, load or submit to a single URL.
+   */
+  private const URLS = ['action', 'data', 'formaction', 'href', 'poster', 'src', 'xlink:href'];
+
+  /**
+   * Elements and attributes that current HTML no longer supports.
+   */
+  private const OBSOLETE = [
+    'elements' => [
+      'acronym', 'applet', 'basefont', 'big', 'blink', 'center', 'dir', 'font', 'frame', 'frameset',
+      'marquee', 'nobr', 'noframes', 'plaintext', 'strike', 'tt', 'xmp',
+    ],
+    'attributes' => [
+      'align', 'bgcolor', 'cellpadding', 'cellspacing', 'frameborder', 'hspace', 'longdesc',
+      'marginheight', 'marginwidth', 'noshade', 'nowrap', 'scrolling', 'valign', 'vspace',
+    ],
+  ];
+
+  /**
+   * Returns distinct observations. This detector is not an HTML sanitizer.
+   *
+   * @param string $html
+   *   Stored text for a single field property.
+   * @param \Drupal\content_doctor\Plugin\RuleInterface[] $rules
+   *   Additional local inspections keyed by finding code.
+   */
+  public static function findings(string $html, array $rules = []): array {
     $codes = [];
     if (str_contains($html, '<?')) {
       $codes['processing'] = TRUE;
@@ -26,6 +55,16 @@ final class Markup {
       if (in_array($tag, ['script', 'style', 'object', 'embed', 'iframe', 'base'], TRUE)) {
         $codes[$tag] = TRUE;
       }
+      if ($tag === 'iframe' && trim($element->getAttribute('title')) === ''
+        && trim($element->getAttribute('aria-label')) === '' && trim($element->getAttribute('aria-labelledby')) === '') {
+        $codes['frame_label'] = TRUE;
+      }
+      if ($tag === 'applet') {
+        $codes['object'] = TRUE;
+      }
+      if (in_array($tag, self::OBSOLETE['elements'], TRUE)) {
+        $codes['deprecated'] = TRUE;
+      }
       if ($tag === 'link' && stripos($element->getAttribute('rel'), 'stylesheet') !== FALSE) {
         $codes['style'] = TRUE;
       }
@@ -34,6 +73,9 @@ final class Markup {
       }
       foreach ($element->attributes as $attribute) {
         $name = strtolower($attribute->name);
+        if (in_array($name, self::OBSOLETE['attributes'], TRUE)) {
+          $codes['deprecated'] = TRUE;
+        }
         if (str_starts_with($name, 'on')) {
           $codes['event'] = TRUE;
         }
@@ -41,22 +83,64 @@ final class Markup {
           $codes[$name] = TRUE;
         }
         $value = preg_replace('/[\x00-\x20]+/', '', $attribute->value);
-        if (preg_match('/^(?:javascript|vbscript|data):/i', $value)) {
+        // Plain links do not load a resource merely by appearing on a page.
+        $resource = in_array($name, ['src', 'poster'], TRUE) || ($name === 'data' && $tag === 'object')
+          || ($name === 'href' && in_array($tag, ['link', 'image', 'use'], TRUE));
+        if (($resource && preg_match('@^(?:https:)?//@i', $value))
+          || ($name === 'srcset' && preg_match('@(?:^|,)\s*(?:https:)?//@i', $attribute->value))) {
+          $codes['remote'] = TRUE;
+        }
+        if ($name === 'srcset' && preg_match('/(?:^|,)\s*(?:javascript|vbscript|data):/i', $attribute->value)) {
           $codes['scheme'] = TRUE;
         }
-        if (in_array($name, ['src', 'href'], TRUE) && stripos($value, 'http:') === 0) {
+        // Descriptions such as alt="Data: 2024" are never followed as URLs.
+        if (!in_array($name, self::TEXT, TRUE) && !str_starts_with($name, 'aria-')
+          && preg_match('/^(?:javascript|vbscript|data):/i', $value)) {
+          $codes['scheme'] = TRUE;
+        }
+        if ((in_array($name, self::URLS, TRUE) && stripos($value, 'http:') === 0)
+          || ($name === 'srcset' && preg_match('/(?:^|,)\s*http:/i', $attribute->value))) {
           $codes['http'] = TRUE;
         }
+      }
+    }
+    foreach ($rules as $code => $rule) {
+      if ($rule->matches($document)) {
+        $codes[$code] = TRUE;
       }
     }
     return array_keys($codes);
   }
 
   /**
+   * Ranks review urgency, not confirmed security or accessibility impact.
+   */
+  public static function severity(string $code): string {
+    return match ($code) {
+      'script', 'processing', 'event', 'scheme', 'srcdoc', 'base' => 'high',
+      'style', 'deprecated' => 'low',
+      default => 'medium',
+    };
+  }
+
+  /**
+   * Keeps report and command filters aligned on multi-finding values.
+   */
+  public static function matches(array $codes, string $rule, string $severity, ?callable $priority = NULL): bool {
+    $priority ??= self::severity(...);
+    foreach ($codes as $code) {
+      if (($rule === '' || $code === $rule) && ($severity === '' || $priority($code) === $severity)) {
+        return TRUE;
+      }
+    }
+    return FALSE;
+  }
+
+  /**
    * Treats active content separately from editorial quality findings.
    */
   public static function hasCode(string $html): bool {
-    return (bool) array_diff(self::findings($html), ['alternative', 'http']);
+    return (bool) array_diff(self::findings($html), ['alternative', 'deprecated', 'http', 'remote']);
   }
 
   /**

@@ -10,14 +10,15 @@ top_level: true
 </details>
 <details>
   <summary>{% trans %}2. Narrow the results{% endtrans %}</summary>
-  <p>{% trans %}Open the report below. Enter part of a title and run diagnostics. A finding filters the current batch of up to 25 accessible nodes. Check the next page as needed.{% endtrans %}</p>
+  <p>{% trans %}Open the report below. Enter part of a title and run diagnostics. Choose a finding or review priority to filter the current batch of up to 25 accessible nodes. Check the next page as needed.{% endtrans %}</p>
 </details>
 <details>
   <summary>{% trans %}3. Review before editing{% endtrans %}</summary>
-  <p>{% trans %}Check the affected field, translation and item number. A finding can be intentional. For a proposed map replacement compare layers, controls and the alternative with the original. Cancel if functionality would be lost.{% endtrans %}</p>
+  <p>{% trans %}Choose the affected language. Check the path, field and item number. Review shared content at its source. A finding can be intentional. For a proposed visualization replacement compare its data, controls and text alternative with the original. Cancel if functionality would be lost.{% endtrans %}</p>
 </details>
 <details>
   <summary>{% trans %}4. Verify the revision{% endtrans %}</summary>
-  <p>{% trans %}Review the unpublished revision with the content owner. After publication run diagnostics again. Earlier revisions may still contain the original markup.{% endtrans %}</p>
+  <p>{% trans %}If your site records diagnostic reviews, assign the translation to yourself and record a scan. Ask a different reviewer to approve the findings. Approval never publishes a change.{% endtrans %}</p>
+  <p>{% trans %}Review the unpublished revision with the content owner. Check that other translations and the published URL are unchanged. After publication run diagnostics again. Earlier revisions may still contain the original markup.{% endtrans %}</p>
 </details>
 <p>{{ help_route_link(destination, 'content_doctor.report') }}</p>

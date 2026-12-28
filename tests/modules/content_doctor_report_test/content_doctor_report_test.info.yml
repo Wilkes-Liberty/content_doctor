@@ -1,0 +1,7 @@
+name: Content Doctor report test
+type: module
+description: Supplies an offline report catalog for conversion tests.
+package: Testing
+core_version_requirement: ^10.3 || ^11
+dependencies:
+  - visualizations:visualizations

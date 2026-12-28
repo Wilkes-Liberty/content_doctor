@@ -50,11 +50,22 @@ final class MapDraftTest extends BrowserTestBase {
     ]);
     $storage->save();
     FieldConfig::create(['field_storage' => $storage, 'bundle' => 'guide', 'label' => 'Map'])->save();
+    $guarded = $this->container->get('extension.list.module')->exists('field_guard');
+    if ($guarded) {
+      $this->container->get('module_installer')->install(['field_guard']);
+      $storage = FieldStorageConfig::create([
+        'field_name' => 'field_notes',
+        'entity_type' => 'node',
+        'type' => 'text_long',
+      ]);
+      $storage->save();
+      FieldConfig::create(['field_storage' => $storage, 'bundle' => 'guide', 'label' => 'Notes'])->save();
+    }
     $workflow = Yaml::decode(file_get_contents(DRUPAL_ROOT . '/core/profiles/standard/config/optional/workflows.workflow.editorial.yml'));
     $workflow['type_settings']['entity_types']['node'] = ['guide'];
     Workflow::create($workflow)->save();
     $id = str_repeat('b', 32);
-    $html = '<iframe src="https://www.arcgis.com/apps/mapviewer/index.html?webmap=' . $id . '"></iframe>';
+    $html = '<iframe src="https://www.arcgis.com/apps/mapviewer/index.html?webmap=' . $id . '" frameborder="0"></iframe>';
     $node = $this->drupalCreateNode([
       'title' => 'Cycle routes',
       'type' => 'guide',
@@ -77,6 +88,27 @@ final class MapDraftTest extends BrowserTestBase {
     $assert->linkExists('Open published page (new tab)');
     $assert->buttonNotExists('Save unpublished draft');
     $description = 'The cycle route follows the river.';
+    if ($guarded) {
+      // An empty hidden field must be indistinguishable from one with code.
+      // Even an administrator needs an explicit grant from a non-admin role.
+      $guard = $this->config('field_guard.settings');
+      foreach (['field_notes', 'field_map', 'body', 'title'] as $name) {
+        $guard->set('protected', ['node' => ['guide' => [$name => ['view' => 'approve content doctor reviews']]]])->save();
+        $this->drupalGet($path);
+        $assert->buttonNotExists('Preview replacement');
+        $assert->pageTextNotContains('Cycle network');
+      }
+      $guard->set('protected', [])->save();
+      $this->drupalGet($path);
+      $this->submitForm(['alternative' => $description], 'Preview replacement');
+      $assert->buttonExists('Save unpublished draft');
+      $guard->set('protected', ['node' => ['guide' => ['field_notes' => ['view' => 'approve content doctor reviews']]]])->save();
+      $this->submitForm([], 'Save unpublished draft');
+      $nodes = $this->container->get('entity_type.manager')->getStorage('node');
+      $this->assertEquals($node->getRevisionId(), $nodes->getLatestRevisionId($node->id()));
+      $guard->set('protected', [])->save();
+      $this->drupalGet($path);
+    }
     // A renamed approval requires a fresh comparison, even with the same ID.
     $renamed = $catalog;
     $renamed[$id]['name'] = 'Revised network';

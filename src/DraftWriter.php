@@ -54,9 +54,10 @@ final class DraftWriter {
    * Applies an in-memory repair to a fresh copy, then verifies draft isolation.
    *
    * The callback must check field access and compare the reviewed changes.
+   * Supply the reviewed language to select an existing translation.
    * Returning FALSE cancels the save. Exceptions roll back related changes.
    */
-  public function write(int $id, callable $prepare, string $message): bool {
+  public function write(int $id, callable $prepare, string $message, ?string $langcode = NULL): bool {
     $key = 'content_doctor:node:' . $id;
     if (!$this->lock->acquire($key)) {
       return FALSE;
@@ -64,6 +65,12 @@ final class DraftWriter {
     $storage = $this->manager->getStorage('node');
     try {
       $node = $storage->loadUnchanged($id);
+      if ($langcode !== NULL) {
+        if (!$node instanceof NodeInterface || !$node->hasTranslation($langcode)) {
+          return FALSE;
+        }
+        $node = $node->getTranslation($langcode);
+      }
       if (!$node instanceof NodeInterface || !$node->access('view') || !$node->access('update')
         || !$node->isPublished() || !$this->allowsDraft($node)
         || $storage->getLatestRevisionId($id) != $node->getRevisionId()) {
@@ -87,7 +94,10 @@ final class DraftWriter {
         }
         $node->save();
         $published = $storage->loadUnchanged($id);
-        if ($node->isPublished() || $node->isDefaultRevision() || $published->getRevisionId() != $original || $published->toUrl()->toString() !== $url) {
+        $language = $node->language()->getId();
+        if ($node->isPublished() || $node->isDefaultRevision() || !$published instanceof NodeInterface
+          || $published->getRevisionId() != $original || !$published->hasTranslation($language)
+          || $published->getTranslation($language)->toUrl()->toString() !== $url) {
           $transaction->rollBack();
           return FALSE;
         }

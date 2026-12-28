@@ -3,6 +3,10 @@
 /**
  * @file
  * Describes the Content Doctor diagnostic extension points.
+ *
+ * For HTML checks, see the EmptyLink rule in src/Plugin/ContentDoctorRule.
+ * Its diagnostic code is rule_empty_link. Reserve the rule_ prefix for
+ * plugin findings. Hooks can still add field-specific codes and guidance.
  */
 
 use Drupal\node\NodeInterface;
@@ -47,4 +51,24 @@ function hook_content_doctor_guidance_alter(array &$rules): void {
  */
 function hook_content_doctor_allow_conversion(NodeInterface $node): bool {
   return $node->bundle() !== 'archived_notice';
+}
+
+/**
+ * Observes a stored diagnostic review action for a single translation.
+ *
+ * Runs once after a successful write under the review lock. Observers must
+ * handle their own failures and must not attempt a second review action.
+ *
+ * @param string $action
+ *   One of claim, rescan, rollback, release or approve. The rollback action
+ *   records a scan after the reviewer reports a rollback.
+ * @param int $node_id
+ *   The reviewed node ID.
+ * @param int $revision_id
+ *   The reviewed default revision ID.
+ * @param string $language
+ *   The language code of the reviewed translation.
+ */
+function hook_content_doctor_review_recorded(string $action, int $node_id, int $revision_id, string $language): void {
+  // Record only the action and identifiers required by the site policy.
 }

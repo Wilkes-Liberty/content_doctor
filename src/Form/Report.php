@@ -3,6 +3,7 @@
 namespace Drupal\content_doctor\Form;
 
 use Drupal\content_doctor\Inspector;
+use Drupal\Core\Entity\EntityFieldManagerInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Form\FormBase;
 use Drupal\Core\Form\FormStateInterface;
@@ -18,13 +19,23 @@ final class Report extends FormBase {
   /**
    * Constructs the report.
    */
-  public function __construct(protected Inspector $inspector, protected EntityTypeManagerInterface $manager, protected PagerManagerInterface $pagers) {}
+  public function __construct(
+    protected Inspector $inspector,
+    protected EntityTypeManagerInterface $manager,
+    protected PagerManagerInterface $pagers,
+    protected EntityFieldManagerInterface $fields,
+  ) {}
 
   /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container): static {
-    return new self($container->get(Inspector::class), $container->get('entity_type.manager'), $container->get('pager.manager'));
+    return new self(
+      $container->get(Inspector::class),
+      $container->get('entity_type.manager'),
+      $container->get('pager.manager'),
+      $container->get('entity_field.manager'),
+    );
   }
 
   /**
@@ -39,8 +50,16 @@ final class Report extends FormBase {
    */
   public function buildForm(array $form, FormStateInterface $form_state): array {
     $params = $this->getRequest()->query;
-    $title = trim($params->get('title', ''));
+    // Never use a protected value as a query condition without field access.
+    $fields = $this->fields->getBaseFieldDefinitions('node');
+    $handler = $this->manager->getAccessControlHandler('node');
+    $can_title = $handler->fieldAccess('view', $fields['title']);
+    $can_revision = $handler->fieldAccess('view', $fields['vid']);
+    $title = $can_title ? trim($params->get('title', '')) : '';
     $rule = $params->get('rule', '');
+    $severity = $params->get('severity', '');
+    $revision = $can_revision ? $params->get('revision', '') : '';
+    $priorities = content_doctor_priorities();
     $rules = content_doctor_guidance();
     $form['#cache']['max-age'] = 0;
     $form['#attached']['library'][] = 'content_doctor/review';
@@ -48,14 +67,24 @@ final class Report extends FormBase {
     $form['scope'] = ['#markup' => $this->t('<p>Each page checks up to 25 accessible items, including translations. Review a finding before making changes. Scanning does not save or publish content.</p>')];
     $form['filters'] = [
       '#type' => 'container',
-      '#attributes' => ['class' => ['form--inline']],
+      '#attributes' => ['class' => ['form--inline', 'content-doctor-filters']],
     ];
     $form['filters']['title'] = [
       '#type' => 'search',
+      '#access' => $can_title,
       '#title' => $this->t('Content title'),
       '#description' => $this->t('Enter part of a title or leave this blank to check all accessible titles.'),
       '#size' => 25,
       '#default_value' => $title,
+    ];
+    $form['filters']['revision'] = [
+      '#type' => 'number',
+      '#access' => $can_revision,
+      '#title' => $this->t('Content revision ID'),
+      '#description' => $this->t('Search accessible default node revisions. Historical revisions and pending drafts are excluded.'),
+      '#min' => 1,
+      '#step' => 1,
+      '#default_value' => $revision,
     ];
     $form['filters']['rule'] = [
       '#type' => 'select',
@@ -64,6 +93,14 @@ final class Report extends FormBase {
       '#options' => array_map(static fn($entry) => $entry[0], $rules),
       '#empty_option' => $this->t('All findings'),
       '#default_value' => $rule,
+    ];
+    $form['filters']['severity'] = [
+      '#type' => 'select',
+      '#title' => $this->t('Review priority'),
+      '#description' => $this->t('Priority guides review order. A finding alone does not confirm harm.'),
+      '#empty_option' => $this->t('All priorities'),
+      '#options' => $priorities,
+      '#default_value' => $severity,
     ];
     $form['filters']['actions'] = ['#type' => 'actions'];
     $form['filters']['actions']['apply'] = ['#type' => 'submit', '#value' => $this->t('Run diagnostics')];
@@ -77,36 +114,66 @@ final class Report extends FormBase {
     if ($title !== '') {
       $query->condition('title', $title, 'CONTAINS');
     }
-    $filters = array_intersect_key($params->all(), array_flip(['title', 'rule', 'page']));
+    if ($revision !== '') {
+      $id = filter_var($revision, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+      $query->condition('vid', $id ?: 0);
+    }
+    $filters = array_intersect_key($params->all(), array_flip(['title', 'rule', 'page', 'severity', 'revision']));
+    if (!$can_title) {
+      unset($filters['title']);
+    }
+    if (!$can_revision) {
+      unset($filters['revision']);
+    }
     $count = 0;
+    $incomplete = FALSE;
     $rows = [];
     foreach ($storage->loadMultiple($query->execute()) as $node) {
-      if (!$node->access('view')) {
+      if (!$this->inspector->canReview($node)) {
         continue;
       }
       $count++;
       $labels = [];
+      $matches = [];
       foreach (array_keys($node->getTranslationLanguages()) as $lang) {
-        foreach ($this->inspector->review($node->getTranslation($lang)) as $finding) {
+        foreach ($this->inspector->review($node->getTranslation($lang), $limited) as $finding) {
           foreach ($finding['codes'] as $code) {
-            if ($rule === '' || $code === $rule) {
-              $labels[$code] = $rules[$code][0] ?? $this->t('Manual review');
+            if ($this->inspector->matches([$code], $rule, $severity)) {
+              $matches[$lang] = TRUE;
+              $priority = $this->inspector->priority($code);
+              $labels[$priority][$code] = $rules[$code][0] ?? $this->t('Manual review');
             }
           }
         }
+        $incomplete = $incomplete || $limited;
       }
       if ($labels) {
+        $groups = [];
+        foreach ($priorities as $priority => $label) {
+          if (isset($labels[$priority])) {
+            $groups[] = $this->t('@priority — @findings', [
+              '@priority' => $label,
+              '@findings' => implode(', ', $labels[$priority]),
+            ]);
+          }
+        }
+        $review = $filters + ['translation' => array_key_first($matches)];
         $rows[] = [
           [
             'data' => [
               '#type' => 'link',
               '#title' => $this->t('Review @title', ['@title' => $node->label()]),
-              '#url' => Url::fromRoute('content_doctor.review', ['candidate' => $node->id()], ['query' => $filters]),
+              '#url' => Url::fromRoute('content_doctor.review', ['candidate' => $node->id()], ['query' => $review]),
             ],
           ],
-          ['data' => ['#plain_text' => implode(', ', $labels)]],
+          ['data' => ['#plain_text' => implode(', ', array_keys($matches))]],
+          $node->getRevisionId(),
+          ['data' => ['#theme' => 'item_list', '#items' => $groups]],
         ];
       }
+    }
+    if ($incomplete) {
+      $form['limited'] = ['#plain_text' => $this->t('Some translations exceeded the 32-reference review limit. Ask an administrator for a full inventory.')];
     }
     $form['summary']['#markup'] = $this->t('<p>Checked on this page: @total. Matching items: @matches.</p>', [
       '@total' => $count,
@@ -114,8 +181,9 @@ final class Report extends FormBase {
     ]);
     $form['results'] = [
       '#type' => 'table',
+      '#attributes' => ['class' => ['content-doctor-results']],
       '#caption' => $this->t('Findings on this page'),
-      '#header' => [$this->t('Content'), $this->t('Findings')],
+      '#header' => [$this->t('Content'), $this->t('Languages'), $this->t('Revision'), $this->t('Findings by priority')],
       '#rows' => $rows,
       '#empty' => $this->t('No matches on this page. Check other pages or broaden the filters.'),
     ];
@@ -152,8 +220,10 @@ final class Report extends FormBase {
    */
   public function submitForm(array &$form, FormStateInterface $form_state): void {
     $filters = [
-      'title' => trim($form_state->getValue('title')),
+      'title' => trim((string) $form_state->getValue('title')),
+      'revision' => (string) $form_state->getValue('revision'),
       'rule' => $form_state->getValue('rule'),
+      'severity' => $form_state->getValue('severity'),
     ];
     $form_state->setRedirect('content_doctor.report', [], ['query' => array_filter($filters, static fn($value) => $value !== '')]);
   }

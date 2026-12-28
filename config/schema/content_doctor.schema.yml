@@ -1,0 +1,15 @@
+content_doctor.settings:
+  type: config_object
+  label: 'Content Doctor priorities'
+  mapping:
+    severity:
+      type: sequence
+      label: 'Priority overrides by finding code'
+      sequence:
+        type: string
+        label: 'Priority'
+        constraints:
+          Choice:
+            - high
+            - medium
+            - low
