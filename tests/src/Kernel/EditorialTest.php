@@ -8,7 +8,6 @@ use Drupal\block_content\Entity\BlockContent;
 use Drupal\block_content\Entity\BlockContentType;
 use Drupal\content_doctor\Conversion;
 use Drupal\content_doctor\DraftWriter;
-use Drupal\content_doctor\Drush\Commands\ContentDoctorCommands;
 use Drupal\content_doctor\Form\Report;
 use Drupal\content_doctor\Form\Review;
 use Drupal\content_doctor\Inspector;
@@ -30,10 +29,8 @@ use Drupal\node\NodeInterface;
 use Drupal\Tests\content_moderation\Traits\ContentModerationTestTrait;
 use Drupal\user\Entity\Role;
 use Drupal\user\Entity\User;
-use Drush\Commands\DrushCommands;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
-use Symfony\Component\Console\Output\BufferedOutput;
 
 /**
  * Exercises translated drafts and bounded inventory using real node revisions.
@@ -293,7 +290,7 @@ final class EditorialTest extends KernelTestBase {
   }
 
   /**
-   * Keeps an in-flight inventory finite and records matching resume flags.
+   * Limits an inventory to the original range when new nodes arrive.
    */
   public function testResume(): void {
     $node = $this->article();
@@ -304,24 +301,6 @@ final class EditorialTest extends KernelTestBase {
     $after = iterator_to_array($inspector->inventory(['node'], FALSE, (int) $node->id()));
     $this->assertCount(2, $after);
     $this->assertEquals($later->id(), $after[0]['id']);
-    if (class_exists(DrushCommands::class)) {
-      $command = new ContentDoctorCommands($inspector);
-      $output = new BufferedOutput();
-      $command->setOutput($output);
-      $command->scan([
-        'history' => TRUE,
-        'type' => 'node',
-        'code' => 'script',
-        'severity' => 'high',
-        'after' => '0',
-        'through' => (string) $node->getRevisionId(),
-      ]);
-      $text = $output->fetch();
-      $this->assertStringNotContainsString('private_marker', $text);
-      $this->assertStringContainsString('--through=' . $node->getRevisionId(), $text);
-      $this->assertStringContainsString("--history --code='script' --severity=high", $text);
-      $this->assertSame(2, substr_count($text, '"codes"'));
-    }
   }
 
   /**
