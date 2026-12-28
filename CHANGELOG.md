@@ -1,6 +1,6 @@
 # Content Doctor changes
 
-## 1.0.0-beta1
+## 1.0.0-beta1 (candidate)
 
 Title searches and page counts exclude unpublished translations. Reviewers
 can open published translations even when the original is unpublished.
@@ -17,9 +17,10 @@ uninstall and a later restore. Nodes keep their revision IDs through
 those steps.
 
 Rebuild Drupal caches after updating. No new permissions or configuration
-are required. Remaining checks that need live systems are a Drupal MCP
-Connector session, confirmation on physical screen-reader devices and
-the Drupal.org packaging pipeline. See the
+are required. Remaining checks include a live
+[Drupal MCP Connector](https://www.npmjs.com/package/drupal-mcp-connector)
+session, screen reader tests on physical devices and the Drupal.org
+packaging pipeline. See the
 [Drupal.org work items](https://git.drupalcode.org/project/content_doctor/-/work_items).
 
 ## 1.0.0-alpha3
