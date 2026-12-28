@@ -97,9 +97,11 @@ final class ReadinessTest extends KernelTestBase {
     $snapshot = $this->config('content_doctor.settings')->get();
     $this->config('content_doctor.settings')->setData($snapshot)->save();
     $this->assertSame($snapshot, $this->config('content_doctor.settings')->get());
+    $this->assertNotNull($this->container->get('keyvalue')->get('content_doctor.reviewed')->get($key));
     $this->container->get('module_installer')->uninstall(['content_doctor']);
     $this->assertFalse($this->container->get('module_handler')->moduleExists('content_doctor'));
     $this->assertNull($this->container->get('keyvalue.expirable')->get('content_doctor.reviews')->get($key));
+    $this->assertNull($this->container->get('keyvalue')->get('content_doctor.reviewed')->get($key));
     $this->assertSame($node->getRevisionId(), $this->container->get('entity_type.manager')->getStorage('node')->loadUnchanged($node->id())->getRevisionId());
     $this->container->get('module_installer')->install(['content_doctor']);
     $this->container->get('current_user')->setAccount($reviewer);

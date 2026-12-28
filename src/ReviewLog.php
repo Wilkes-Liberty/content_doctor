@@ -8,6 +8,7 @@ use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Extension\ModuleHandlerInterface;
 use Drupal\Core\KeyValueStore\KeyValueExpirableFactoryInterface;
+use Drupal\Core\KeyValueStore\KeyValueFactoryInterface;
 use Drupal\Core\Lock\LockBackendInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\node\NodeInterface;
@@ -18,6 +19,7 @@ use Drupal\node\NodeInterface;
 final class ReviewLog {
 
   private const COLLECTION = 'content_doctor.reviews';
+  private const MARKERS = 'content_doctor.reviewed';
   private const CLAIM_SECONDS = 604800;
   private const RETENTION_SECONDS = 7776000;
 
@@ -32,6 +34,7 @@ final class ReviewLog {
     private readonly LockBackendInterface $lock,
     private readonly TimeInterface $time,
     private readonly ?ModuleHandlerInterface $modules = NULL,
+    private readonly ?KeyValueFactoryInterface $markers = NULL,
   ) {}
 
   /**
@@ -127,6 +130,7 @@ final class ReviewLog {
         'approved' => $action === 'approve',
         'history' => array_slice($history, -20),
       ], self::RETENTION_SECONDS);
+      $this->markers?->get(self::MARKERS)->set($this->key($translation), 1);
       // Notify observers once after storage, before releasing the review lock.
       $this->modules?->invokeAll('content_doctor_review_recorded', [
         $action,
@@ -145,7 +149,27 @@ final class ReviewLog {
    * Clears the language-specific log when its translation is removed.
    */
   public function forget(NodeInterface $translation): void {
-    $this->records->get(self::COLLECTION)->delete($this->key($translation));
+    $key = $this->key($translation);
+    $this->records->get(self::COLLECTION)->delete($key);
+    $this->markers?->get(self::MARKERS)->delete($key);
+  }
+
+  /**
+   * Returns stored history without checking whether the viewer can record.
+   *
+   * @return array
+   *   The recorded events, or an empty list when none remain.
+   */
+  public function history(NodeInterface $node): array {
+    $record = $this->records->get(self::COLLECTION)->get($this->key($node), []);
+    return $record['history'] ?? [];
+  }
+
+  /**
+   * Reports whether a review was recorded before the 90-day history expired.
+   */
+  public function wasRecorded(NodeInterface $node): bool {
+    return (bool) $this->markers?->get(self::MARKERS)->get($this->key($node));
   }
 
   /**

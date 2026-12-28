@@ -8,4 +8,6 @@ services:
   Drupal\content_doctor\Conversion:
     arguments: ['@entity_type.manager', '@current_user', '@?visualizations.catalog', '@Drupal\content_doctor\DraftWriter', '@config.factory', '@module_handler', '@Drupal\content_doctor\Inspector']
   Drupal\content_doctor\ReviewLog:
-    arguments: ['@Drupal\content_doctor\Inspector', '@entity_type.manager', '@current_user', '@keyvalue.expirable', '@lock', '@datetime.time', '@module_handler']
+    arguments: ['@Drupal\content_doctor\Inspector', '@entity_type.manager', '@current_user', '@keyvalue.expirable', '@lock', '@datetime.time', '@module_handler', '@keyvalue']
+  Drupal\content_doctor\ReviewTrail:
+    arguments: ['@module_handler', '@database', '@current_user', '@?audit_chain.logger']
