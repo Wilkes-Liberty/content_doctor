@@ -1,6 +1,6 @@
 # Content Doctor changes
 
-## 1.0.0-beta1 (candidate)
+## 1.0.0-beta1
 
 Title searches and page counts exclude unpublished translations. Reviewers
 can open published translations even when the original is unpublished.
