@@ -2,12 +2,34 @@
 
 /**
  * @file
- * Describes diagnostic codes and recommended editorial actions.
+ * Module hooks, diagnostic codes and recommended editorial actions.
  */
 
 use Drupal\content_doctor\Plugin\RuleManager;
 use Drupal\content_doctor\ReviewLog;
+use Drupal\Core\Routing\RouteMatchInterface;
+use Drupal\Core\Url;
 use Drupal\node\NodeInterface;
+
+/**
+ * Implements hook_help().
+ */
+function content_doctor_help($route_name, RouteMatchInterface $route_match) {
+  switch ($route_name) {
+    case 'help.page.content_doctor':
+      $output = '<p>' . t('Content Doctor inspects stored markup for embedded code and recommended repairs. Running diagnostics never saves or publishes content.') . '</p>';
+      $provider = \Drupal::service('router.route_provider');
+      if ($provider->getRoutesByNames(['help.help_topic'])) {
+        $output .= '<p>' . t('See the <a href=":url">Reviewing stored content safely</a> help topic for setup, access and verification.', [
+          ':url' => Url::fromRoute('help.help_topic', ['id' => 'content_doctor.setup'])->toString(),
+        ]) . '</p>';
+      }
+      else {
+        $output .= '<p>' . t('Open Content Doctor under Content to scan published translations. Review a finding before making changes.') . '</p>';
+      }
+      return $output;
+  }
+}
 
 /**
  * Provides translatable labels and advice for the findings table.

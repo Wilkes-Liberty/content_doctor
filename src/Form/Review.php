@@ -153,11 +153,15 @@ final class Review extends FormBase {
       $rows = array_merge($rows, $groups[$priority] ?? []);
     }
     $form['findings'] = [
-      '#type' => 'table',
+      '#type' => 'container',
       '#attributes' => ['class' => ['content-doctor-findings']],
-      '#header' => [$this->t('Location'), $this->t('Priority, finding and recommendation'), $this->t('Source')],
       '#rows' => $rows,
-      '#empty' => $this->t('No current findings in fields you can view.'),
+      'table' => [
+        '#type' => 'table',
+        '#header' => [$this->t('Location'), $this->t('Priority, finding and recommendation'), $this->t('Source')],
+        '#rows' => $rows,
+        '#empty' => $this->t('No current findings in fields you can view.'),
+      ],
     ];
     if ($hosts) {
       $items = [];
@@ -180,6 +184,16 @@ final class Review extends FormBase {
       $form_state->set('review_node', (int) $candidate->id());
       $form_state->set('review_language', $requested);
       $form['record'] = $this->reviewPanel($summary);
+    }
+    else {
+      $form['record'] = [
+        '#type' => 'container',
+        '#weight' => 50,
+        '#attributes' => ['class' => ['content-doctor-review-again']],
+        'intro' => [
+          '#markup' => '<p>' . $this->t('With review permissions, assign this translation to yourself and record a scan.') . '</p>',
+        ],
+      ];
     }
     $edit = $candidate->toUrl('edit-form');
     if ($edit->access()) {
@@ -272,6 +286,7 @@ final class Review extends FormBase {
       '#weight' => 50,
       '#title' => $this->t('Diagnostic review — @state', ['@state' => $states[$summary['state']]]),
       '#open' => TRUE,
+      '#attributes' => ['class' => ['content-doctor-review-again']],
       '#description' => $this->t('Record a scan to request a second review. A different reviewer can approve a complete scan of the current revision. Use the rollback scan only after restoring a revision through editorial controls. These actions leave publication and drafts unchanged. Assignments expire after seven days.'),
       'review_stamp' => ['#type' => 'hidden', '#default_value' => $summary['token']],
     ];

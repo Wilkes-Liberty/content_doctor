@@ -1,0 +1,5 @@
+content_doctor.report:
+  title: 'Content Doctor'
+  route_name: content_doctor.report
+  base_route: system.admin_content
+  weight: 20
