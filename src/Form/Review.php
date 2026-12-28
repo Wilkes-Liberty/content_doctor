@@ -9,6 +9,7 @@ use Drupal\content_doctor\Conversion;
 use Drupal\content_doctor\Guidance;
 use Drupal\content_doctor\Inspector;
 use Drupal\content_doctor\ReviewLog;
+use Drupal\content_doctor\ReviewTrail;
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Datetime\DateFormatterInterface;
@@ -36,6 +37,7 @@ final class Review extends FormBase {
     protected ReviewLog $reviews,
     protected DateFormatterInterface $dates,
     protected Guidance $guidance,
+    protected ReviewTrail $trail,
   ) {}
 
   /**
@@ -48,6 +50,7 @@ final class Review extends FormBase {
       $container->get(ReviewLog::class),
       $container->get('date.formatter'),
       $container->get(Guidance::class),
+      $container->get(ReviewTrail::class),
     );
   }
 
@@ -188,7 +191,7 @@ final class Review extends FormBase {
     if ($summary) {
       $form_state->set('review_node', (int) $candidate->id());
       $form_state->set('review_language', $requested);
-      $form['record'] = $this->reviewPanel($summary);
+      $form['record'] = $this->reviewPanel($summary, $candidate);
     }
     else {
       $form['record'] = [
@@ -265,7 +268,7 @@ final class Review extends FormBase {
   /**
    * Keeps review actions separate from drafting or publishing a change.
    */
-  private function reviewPanel(array $summary): array {
+  private function reviewPanel(array $summary, NodeInterface $candidate): array {
     $states = [
       'open' => $this->t('Available for review'),
       'mine' => $this->t('Assigned to you'),
@@ -315,13 +318,19 @@ final class Review extends FormBase {
         $event['limited'] ? $this->t('Partial') : ($event['count'] ?? '—'),
       ];
     }
+    $notice = $this->trail->notice($candidate, $summary['history'], $this->reviews->wasRecorded($candidate));
+    if ($notice) {
+      $panel['expired'] = $notice;
+    }
     $panel['history'] = [
       '#type' => 'table',
       '#caption' => $this->t('Recent decisions for this translation'),
       '#header' => [$this->t('Date'), $this->t('Revision'), $this->t('Action'), $this->t('Flagged values')],
       '#rows' => $rows,
-      '#empty' => $this->t('No reviews recorded.'),
     ];
+    if (!$notice) {
+      $panel['history']['#empty'] = $this->t('No reviews recorded.');
+    }
     return $panel;
   }
 

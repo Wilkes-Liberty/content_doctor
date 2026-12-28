@@ -124,9 +124,14 @@ timestamps, revision IDs and counts of affected field values on scans.
 The expiring store retains the current assignee ID, comparison digest and
 history for up to 90 days after the last action. Deleting the node or
 translation clears its entry. Uninstalling the module clears the collection.
-Reviewers see counts recorded at the time of each scan, which can differ
-from their current view. Restrict access accordingly. This is a working
-history with a limited retention period.
+After 90 days, reviewers who can view Audit Chain reports see a link to the
+matching approval when that optional integration recorded it. Reviewers
+without that permission see the same notice without a link. Sites without
+Audit Chain see that the history has expired, with no broken links. Opening
+the review or report does not write a new audit row. Reviewers see counts
+recorded at the time of each scan, which can differ from their current view.
+Restrict access accordingly. This is a working history with a limited
+retention period.
 
 Rebuild caches after updating. If you use [Tour](https://www.drupal.org/project/tour),
 compare the [report tour](config/optional/tour.tour.content-doctor-report.yml)

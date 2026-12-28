@@ -2,6 +2,12 @@
 
 ## 1.0.0-beta1
 
+After the 90-day local review history expires, the review page and matching
+report row point to the Audit Chain approval when that optional integration
+recorded it. Reviewers without permission to view Audit Chain reports see
+the notice without a link. Sites without Audit Chain see that the history
+expired. Viewing a review does not append a new audit row.
+
 Title searches and page counts exclude unpublished translations. Reviewers
 can open published translations even when the original is unpublished.
 The operator inventory still includes unpublished default revisions.
