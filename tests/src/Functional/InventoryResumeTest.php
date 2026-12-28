@@ -65,13 +65,13 @@ final class InventoryResumeTest extends BrowserTestBase {
       '--history',
       '--code=script',
       '--severity=high',
-      '--after=0',
-      '--through=' . $revisions[1],
+      '--after=' . $revisions[0],
+      '--through=' . $revisions[2],
     ], FALSE);
     $this->assertSame(0, $history['status'], $history['stderr']);
     $this->assertStringNotContainsString($secret, $history['stdout']);
     $this->assertStringNotContainsString($secret, $history['stderr']);
-    $this->assertStringContainsString('--through=' . $revisions[1], $history['stderr']);
+    $this->assertStringContainsString('--through=' . $revisions[2], $history['stderr']);
     $this->assertStringContainsString("--history --code='script' --severity=high", $history['stderr']);
     $this->assertSame(2, substr_count($history['stdout'], '"codes"'));
 
