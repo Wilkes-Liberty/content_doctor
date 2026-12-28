@@ -1,7 +1,9 @@
 # Content Doctor
 
-I use Content Doctor to find stored markup and review repairs without running
-text filters, fetching embedded URLs or displaying the original code.
+Content Doctor helps reviewers find scripts, embedded frames and other
+markup in stored Drupal content. A scan identifies the affected fields and
+suggests what to check. It never runs text filters, fetches embedded URLs
+or displays the original code.
 
 ## Site builder walkthrough
 
@@ -17,7 +19,7 @@ access and verification. The instructions below also work without Help.
    nodes and their viewable translations. Narrow the title search or enter
    a default node revision ID. The report excludes historical and pending
    revisions. Use a finding or priority filter to narrow each page further.
-   When both are selected the same finding must match both.
+   If you select both filters, the same finding must match both.
 3. Results group findings by priority for each node revision. When several
    translations match, choose a review link in **Languages**. With one
    match, use the title link. **Back to Content Doctor** keeps the filters
@@ -28,11 +30,12 @@ access and verification. The instructions below also work without Help.
    Use the normal edit form for manual corrections.
 4. Run diagnostics again after the reviewed revision is published.
 
-The review follows saved references to Paragraphs, Media and content blocks
+The review follows saved references to [Paragraphs](https://www.drupal.org/project/paragraphs), Media and content blocks
 in accessible fields, including stored Layout Builder overrides. It shows
 the first visible path to a shared revision in the selected language. It
 does not run block plugins, inspect unsaved layouts or change shared content.
-After 32 references per translation a notice directs you to a full inventory.
+If the scan reaches its limit of 32 references per translation, follow the
+notice and ask an administrator to run a full inventory.
 The command scans stored entities directly, so counts can differ from the
 report when multiple hosts share an item or a reference is inaccessible.
 
@@ -42,8 +45,8 @@ Content Doctor works with ordinary Drupal entity and field access. Neither
 of these integrations requires the [Drupal MCP Connector](https://www.npmjs.com/package/drupal-mcp-connector) or a separate Content Doctor
 submodule.
 
-- **Field Guard**. On Drupal 11.4 or later in the 11.x series, I tested
-  Field Guard 1.4.1. Configure view restrictions in Field Guard and grant
+- [Field Guard](https://www.drupal.org/project/field_guard) 1.4.1 was tested
+  on Drupal 11.4. Configure view restrictions in Field Guard and grant
   the required permissions explicitly to the appropriate roles. The report
   skips nodes with a hidden title, ID, language or revision. Reviews skip
   hidden text and reference fields, including nested Paragraphs. Guided
@@ -53,10 +56,10 @@ submodule.
   layout field. If any bundle protects the title or revision, the
   corresponding search filter is unavailable across bundles, even for
   reviewers who can see individual values.
-- **Entity Usage**. Enable tracking for the relevant reference fields,
+- In [Entity Usage](https://www.drupal.org/project/entity_usage), enable tracking for the relevant reference fields,
   update the index and grant **Access entity usage statistics** to trusted
   reviewers. Open an individual review to see a sample of other nodes
-  using a flagged component. I tested Entity Usage 8.x-2.3 and 5.0.1,
+  using a flagged component. Tests covered Entity Usage 8.x-2.3 and 5.0.1,
   including references through nested Paragraphs. Content Doctor verifies
   the current revision, translation and visible reference path before
   linking to another review. The sample uses up to four index lookups
@@ -80,8 +83,7 @@ outdated markup. Always inspect the context before assigning work.
 The report inspects stored formatted text, summaries and long plain text.
 It checks scripts, event attributes, embedded resources, styling, processing
 instructions, outdated elements and attributes, insecure URLs and missing
-image alternatives. Some legitimate
-content triggers findings. An empty report does not certify safety or
+image alternatives. Some intentional markup also triggers findings. An empty report does not certify safety or
 accessibility. Use Drupal's text formats and output escaping independently.
 
 ## Record a review
@@ -107,7 +109,7 @@ findings never changes the node, creates a revision or grants access.
    Otherwise it expires seven days after assignment or the latest rescan.
 5. If a change needs to be undone, restore an approved revision through
    the site's editorial workflow. Check the alias and translation, then
-   open the current revision. As the assignee choose **Record a scan after
+   open the current revision. As the assignee, choose **Record a scan after
    rollback**. This records a complete scan and your report of a rollback.
    It cannot restore content or verify the origin of a revision. Ask a
    different reviewer to check the result.
@@ -121,9 +123,11 @@ Reviewers see counts recorded at the time of each scan, which can differ
 from their current view. Restrict access accordingly. This is a working
 history with a limited retention period.
 
-Rebuild caches after updating. If Tour is available, the optional report
-and review tours can be installed with the site configuration. Existing
-sites can import the two files from config/optional after enabling Tour.
+Rebuild caches after updating. If you use [Tour](https://www.drupal.org/project/tour),
+compare the [report tour](config/optional/tour.tour.content-doctor-report.yml)
+and [review tour](config/optional/tour.tour.content-doctor-review.yml) with
+your site configuration before importing updates. The report tour explains
+how to open a specific translation. Keep any local edits you still need.
 Without Tour, follow the steps above or open the Help topic.
 
 ## Guided visualization replacement
@@ -135,7 +139,7 @@ for ArcGIS Online maps and scenes.
 - Approve the public map or scene in **Configuration → Media → ArcGIS**.
 - Add an empty Visualization field to the content type and place its
   formatter on the display. Configure a non-default, unpublished draft state
-  with the machine name draft.
+  with the machine name `draft`.
 - Grant **Create Content Doctor drafts** along with report access to selected
   editors. They also need ordinary page and field access, access to the
   original text format and permission to transition to draft.
@@ -167,8 +171,8 @@ revert it there if needed.
 
 ### Allow an approved report
 
-A site integration can opt an approved non-map report into guided replacement
-by adding `content_doctor_report_sources` to its existing [Visualizations](https://www.drupal.org/project/visualizations) item
+To offer guided replacement for an approved report, add
+`content_doctor_report_sources` to its existing [Visualizations](https://www.drupal.org/project/visualizations) item
 in `hook_visualizations_info()` or its alter hook. Supply a list of exact
 public HTTPS frame URLs for the report. For example, an existing provider item
 could use this definition.
@@ -217,13 +221,13 @@ The command loads up to 50 entities or revisions at a time. After each batch
 it prints the last completed ID, the upper ID captured at the start of
 that type and the active filters to standard error. If a scan stops,
 repeat it with the options from the last message and append the output.
-Use the actual IDs reported by your run. After resuming a single type
+Use the actual IDs reported by your run. After resuming a single type,
 start any remaining types separately.
 
     drush content-doctor:scan --type=node --after=1200 --through=2000 --code=script --severity=high >> findings.jsonl
 
 Records from an unfinished batch can appear twice. Compare entity type,
-revision, language, field, delta and property to remove them. With --history,
+revision, language, field, delta and property to remove them. With `--history`,
 the ID is a revision ID, so keep that option when resuming. Content edited
 behind the resume point is not checked again until the next full scan.
 The upper ID bounds the run while new content arrives. A run is not a
@@ -231,8 +235,8 @@ database snapshot. Repeat the inventory after concurrent changes.
 
 ## Extend and test
 
-I use the [empty link example](src/Plugin/ContentDoctorRule/EmptyLink.php)
-to add HTML checks. Put a stateless plugin in your module's
+Use the [empty link example](src/Plugin/ContentDoctorRule/EmptyLink.php)
+as a starting point for an HTML check. Put a stateless plugin in your module's
 `src/Plugin/ContentDoctorRule` directory. Implement `RuleInterface` and use
 the `ContentDoctorRule` attribute with a unique machine name, a translatable
 label and translatable advice. Rebuild caches after adding a plugin. The
@@ -250,17 +254,31 @@ as `content_doctor.settings.yml` through the normal configuration workflow.
 Use `high`, `medium` or `low` for any finding code. Remove an override to
 use its default again. Report and Drush filters use the same policy. A
 priority change affecting a finding requires a fresh review. These checks
-do not change the conversion eligibility rules. See content_doctor.api.php
+do not change the conversion eligibility rules. See [content_doctor.api.php](content_doctor.api.php)
 for field-specific checks and guidance using the existing hooks.
 
 Run PHPUnit against tests/src for the independent report and markup suite.
 Run tests/integration/AccessPolicyTest.php with Paragraphs, Entity Usage
 and their dependencies available to exercise translated usage on save.
 Include Field Guard on a compatible site to check field restrictions,
-grant changes and removal. These tests do not require Sentinel.
+grant changes and removal. These tests run without [MCP Sentinel](https://www.drupal.org/project/mcp_sentinel).
 With both provider modules available, also run
 tests/integration/MapDraftTest.php for approval withdrawal, preview,
 revision isolation, alias preservation and duplicate prevention.
+
+## Optional audit logging and governed reads
+
+The base module works without the [Drupal MCP Connector](https://www.npmjs.com/package/drupal-mcp-connector), [MCP Sentinel](https://www.drupal.org/project/mcp_sentinel) or [Audit Chain](https://www.drupal.org/project/audit_chain).
+Both integrations are off by default. Check your site’s requirements
+for access, privacy and retention before enabling either one.
+
+- Use [Audit Chain](modules/content_doctor_audit_chain/README.md) to record completed review actions.
+  You can enable logging in Drupal without MCP.
+- Use the [read-only MCP tool](modules/content_doctor_mcp/README.md) to inspect a published translation for diagnostic counts.
+  Enable this only on approved sites with [MCP Sentinel](https://www.drupal.org/project/mcp_sentinel) governance, a
+  verified identity, explicit read permissions and a site-specific tool mapping.
+
+Neither integration grants permissions to existing roles.
 
 ## Maintainers
 
@@ -268,18 +286,3 @@ revision isolation, alias preservation and duplicate prevention.
 - [Wilkes & Liberty, LLC](https://wilkesliberty.com)
 
 GPL-2.0-or-later. [Issue queue](https://git.drupalcode.org/project/content_doctor/-/work_items).
-
-## Optional audit logging and governed reads
-
-The base module works without the [Drupal MCP Connector](https://www.npmjs.com/package/drupal-mcp-connector), [MCP Sentinel](https://www.drupal.org/project/mcp_sentinel) or [Audit Chain](https://www.drupal.org/project/audit_chain).
-Both features below are off by default. Leave them disabled on sites that
-have no approval for the corresponding integration.
-
-- Use [Audit Chain](modules/content_doctor_audit_chain/README.md) to record completed review actions.
-  This operates within Drupal and works without MCP.
-- Use the [read-only MCP tool](modules/content_doctor_mcp/README.md) to inspect a published translation for diagnostic counts.
-  Enable this only on approved sites with [MCP Sentinel](https://www.drupal.org/project/mcp_sentinel) governance, a
-  verified identity, explicit read permissions and a site-specific tool mapping.
-
-Neither feature grants roles automatically. Review the requirements and
-privacy settings for each feature separately before enabling it.

@@ -2,18 +2,32 @@
 
 ## 1.0.0-alpha3
 
-Filtered results now link directly to each matching translation the reviewer can access. Opening a translation preserves the report filters.
+When several translations match your filters, choose the one you want to
+review under **Languages**. For a single match, follow the title link.
+**Back to Content Doctor** returns you to the same page and filters.
 
-Rebuild Drupal caches after updating. The update requires no new permissions or configuration. See [issue #1](https://git.drupalcode.org/project/content_doctor/-/work_items/1) for the remaining work.
+Rebuild Drupal caches after updating. No new permissions or configuration
+are required. See [issue #1](https://git.drupalcode.org/project/content_doctor/-/work_items/1)
+for the remaining checks.
+
+If you installed the optional [Tour](https://www.drupal.org/project/tour)
+for the report, compare your saved tips with the updated
+[report tour](config/optional/tour.tour.content-doctor-report.yml).
+Apply the new wording through your usual configuration workflow so you
+can keep any local changes.
 
 ## 1.0.0-alpha2
 
-Filter diagnostics by severity, category and revision. Review assignments and rescans per translation. Extend checks with rule plugins. Field Guard restrictions apply to protected fields. Optional Entity Usage results are checked against accessible, current references.
+Filter findings by priority, category and revision. Assign a translation
+for review, record another scan or add checks with rule plugins.
+[Field Guard](https://www.drupal.org/project/field_guard) restrictions
+apply to protected fields. When [Entity Usage](https://www.drupal.org/project/entity_usage)
+is available, reviewers can see a sample of current references they can access.
 
-The base module works without MCP, Sentinel or Audit Chain. On compatible
-Drupal 11.4 sites, the optional read-only MCP tool requires MCP Sentinel.
-The separate Audit Chain observer works without a connector. Both features
-are disabled by default. See the [setup instructions](README.md).
+On compatible Drupal 11.4 sites, you can enable a read-only tool with
+[MCP Sentinel](https://www.drupal.org/project/mcp_sentinel) or record
+changes independently with [Audit Chain](https://www.drupal.org/project/audit_chain).
+Both integrations are off by default. See the [setup instructions](README.md).
 
 ### Upgrading from alpha1
 
