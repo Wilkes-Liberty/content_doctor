@@ -36,13 +36,15 @@ final class InventoryResumeTest extends BrowserTestBase {
   public function testInterruptedDrushScanResumesWithoutFieldText(): void {
     $this->drupalCreateContentType(['type' => 'article']);
     $secret = 'private_marker_' . bin2hex(random_bytes(6));
+    $revisions = [];
     for ($index = 0; $index < 120; $index++) {
-      $this->drupalCreateNode([
+      $node = $this->drupalCreateNode([
         'type' => 'article',
         'title' => 'Inventory ' . $index,
         'status' => 1,
         'body' => ['value' => '<script>' . $secret . '</script>'],
       ]);
+      $revisions[] = $node->getRevisionId();
     }
     $inspector = $this->container->get(Inspector::class);
     $full = iterator_to_array($inspector->inventory(['node']), FALSE);
@@ -57,6 +59,22 @@ final class InventoryResumeTest extends BrowserTestBase {
     $uri = getenv('SIMPLETEST_BASE_URL') ?: 'http://127.0.0.1:8888';
     $env = getenv() ?: [];
     $env['HTTP_USER_AGENT'] = drupal_generate_test_ua($this->databasePrefix);
+    // Verify history filters and progress on the actual command streams.
+    $history = $this->runScan($drush, $root, $uri, $env, [
+      '--type=node',
+      '--history',
+      '--code=script',
+      '--severity=high',
+      '--after=0',
+      '--through=' . $revisions[1],
+    ], FALSE);
+    $this->assertSame(0, $history['status'], $history['stderr']);
+    $this->assertStringNotContainsString($secret, $history['stdout']);
+    $this->assertStringNotContainsString($secret, $history['stderr']);
+    $this->assertStringContainsString('--through=' . $revisions[1], $history['stderr']);
+    $this->assertStringContainsString("--history --code='script' --severity=high", $history['stderr']);
+    $this->assertSame(2, substr_count($history['stdout'], '"codes"'));
+
     $first = $this->runScan($drush, $root, $uri, $env, ['--type=node'], TRUE);
     $this->assertNotSame('', $first['stderr']);
     $this->assertMatchesRegularExpression('/Resume with --type=node --after=(\d+) --through=(\d+)/', $first['stderr']);
