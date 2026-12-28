@@ -1,0 +1,4 @@
+use content doctor mcp:
+  title: 'Use Content Doctor MCP read tools'
+  description: 'Inspect a visible node translation for markup issues. Return counts by diagnostic and severity without source text.'
+  restrict access: true

@@ -1,0 +1,18 @@
+<?php
+
+/**
+ * @file
+ * Registers approved report fixtures without contacting an external provider.
+ */
+
+/**
+ * Implements hook_visualizations_info().
+ */
+function content_doctor_report_test_visualizations_info(): array {
+  return [
+    'summary_report' => [
+      'block' => 'system_powered_by_block',
+      'items' => \Drupal::state()->get('content_doctor_report_test.items', []),
+    ],
+  ];
+}

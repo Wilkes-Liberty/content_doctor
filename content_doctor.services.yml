@@ -1,7 +1,11 @@
 services:
+  Drupal\content_doctor\Plugin\RuleManager:
+    arguments: ['@container.namespaces', '@cache.discovery', '@module_handler']
   Drupal\content_doctor\Inspector:
-    arguments: ['@entity_type.manager', '@module_handler']
+    arguments: ['@entity_type.manager', '@module_handler', '@?plugin.manager.layout_builder.section_storage', '@Drupal\content_doctor\Plugin\RuleManager', '@config.factory', '@current_user', '@?entity_usage.usage', '@?field_guard.access']
   Drupal\content_doctor\DraftWriter:
     arguments: ['@entity_type.manager', '@current_user', '@database', '@lock', '@?content_moderation.state_transition_validation']
   Drupal\content_doctor\Conversion:
-    arguments: ['@entity_type.manager', '@current_user', '@?visualizations.catalog', '@Drupal\content_doctor\DraftWriter', '@config.factory', '@module_handler']
+    arguments: ['@entity_type.manager', '@current_user', '@?visualizations.catalog', '@Drupal\content_doctor\DraftWriter', '@config.factory', '@module_handler', '@Drupal\content_doctor\Inspector']
+  Drupal\content_doctor\ReviewLog:
+    arguments: ['@Drupal\content_doctor\Inspector', '@entity_type.manager', '@current_user', '@keyvalue.expirable', '@lock', '@datetime.time', '@module_handler']

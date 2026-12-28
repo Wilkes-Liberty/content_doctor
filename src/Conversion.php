@@ -23,15 +23,17 @@ final class Conversion {
     private readonly DraftWriter $writer,
     private readonly ConfigFactoryInterface $settings,
     private readonly ModuleHandlerInterface $modules,
+    private readonly Inspector $inspector,
   ) {}
 
   /**
-   * Accepts only an approved, unmodified direct map and one empty destination.
+   * Accepts an exact approved embed and one empty visualization destination.
    */
   public function plan(NodeInterface $node): ?array {
-    if (!$this->catalog || !$this->account->hasPermission('create content doctor drafts')
-      || !$node->access('view') || !$node->access('update') || !$node->isPublished()
-      || count($node->getTranslationLanguages()) !== 1 || !$this->writer->allowsDraft($node)
+    if (!$this->catalog || !$this->account->hasPermission('review content doctor findings')
+      || !$this->account->hasPermission('create content doctor drafts')
+      || !$this->inspector->canReview($node) || !$node->access('update') || !$node->isPublished()
+      || !$this->writer->allowsDraft($node)
       || $this->manager->getStorage('node')->getLatestRevisionId($node->id()) != $node->getRevisionId()) {
       return NULL;
     }
@@ -39,6 +41,7 @@ final class Conversion {
     if (in_array(FALSE, $this->modules->invokeAll('content_doctor_allow_conversion', [$node]), TRUE)) {
       return NULL;
     }
+    $translated = count($node->getTranslationLanguages()) > 1;
     $sources = [];
     $targets = [];
     foreach ($node->getFields() as $name => $field) {
@@ -48,13 +51,18 @@ final class Conversion {
       }
       $type = $definition->getType();
       if ($type === 'visualization') {
-        if (!$field->isEmpty() || !$field->access('view') || !$field->access('edit')) {
+        if (($translated && !$definition->isTranslatable()) || !$field->access('view') || !$field->access('edit') || !$field->isEmpty()) {
           return NULL;
         }
         $targets[] = $name;
       }
       if (!in_array($type, ['text_long', 'text_with_summary'], TRUE)) {
         continue;
+      }
+      // Guided conversion requires ruling out other embedded content.
+      // Never infer eligibility from a field the reviewer cannot inspect.
+      if (!$field->access('view')) {
+        return NULL;
       }
       foreach ($field as $item) {
         $values = $item->getValue();
@@ -66,10 +74,10 @@ final class Conversion {
           continue;
         }
         // Mixed content needs human review. Never move text across fields.
-        if (count($field) !== 1 || !$field->access('view') || !$field->access('edit')
+        if (($translated && !$definition->isTranslatable()) || count($field) !== 1 || !$field->access('edit')
           || !$this->account->hasPermission('use text format ' . $values['format'])
           || !preg_match('@^\s*<iframe\s+[^>]+>\s*</iframe>\s*$@iD', $value)
-          || Markup::findings($value) !== ['iframe']) {
+          || array_values(array_diff(Markup::findings($value), ['deprecated', 'frame_label', 'remote'])) !== ['iframe']) {
           return NULL;
         }
         $sources[$name] = $value;
@@ -79,25 +87,71 @@ final class Conversion {
       return NULL;
     }
     $embed = Markup::extract(reset($sources));
-    $id = $embed ? Arcgis::map($embed['source']) : NULL;
-    if (!$id || parse_url($embed['source'], PHP_URL_QUERY) !== 'webmap=' . $id) {
-      return NULL;
-    }
-    $item = $this->catalog->providers()['arcgis_item']['items'][$id] ?? NULL;
-    $entry = $this->settings->get('arcgis.settings')->get('catalog')[$id] ?? [];
-    if (!$item || ($entry['kind'] ?? NULL) !== 'map' || $item['configuration']['portal_id'] !== $id) {
+    $match = $embed ? $this->match($embed['source'], $this->catalog->providers()) : NULL;
+    if (!$match) {
       return NULL;
     }
     $plan = [
+      'language' => $node->language()->getId(),
       'source' => array_key_first($sources),
       'target' => reset($targets),
-      'reference' => 'arcgis_item/' . $id,
-      'label' => $item['label'],
+      'reference' => $match['reference'],
+      'label' => $match['label'],
       'link' => $embed['html'],
     ];
     $context = [$node->id(), $node->getRevisionId(), $node->toUrl()->toString()];
-    $plan['digest'] = hash('sha256', serialize([$context, $sources, $plan]));
+    $plan['digest'] = hash('sha256', serialize([$context, $sources, $plan, $match]));
     return $plan;
+  }
+
+  /**
+   * Matches native ArcGIS viewers or one explicitly registered report source.
+   */
+  private function match(string $url, array $providers): ?array {
+    if (Arcgis::isOnline($url)) {
+      $map = Arcgis::map($url);
+      $id = $map ?? Arcgis::scene($url);
+      $kind = $map ? 'map' : 'scene';
+      if (!$id || parse_url($url, PHP_URL_QUERY) !== 'web' . $kind . '=' . $id) {
+        return NULL;
+      }
+      $provider = $providers['arcgis_item'] ?? [];
+      $item = $provider['items'][$id] ?? NULL;
+      $approval = $this->settings->get('arcgis.settings')->get('catalog')[$id] ?? [];
+      if (($approval['kind'] ?? NULL) !== $kind || ($item['configuration']['portal_id'] ?? NULL) !== $id) {
+        return NULL;
+      }
+      return [
+        'reference' => 'arcgis_item/' . $id,
+        'label' => $item['label'],
+        'block' => $provider['block'],
+        'configuration' => $item['configuration'],
+        'approval' => $approval,
+      ];
+    }
+
+    $match = NULL;
+    foreach ($providers as $provider_id => $provider) {
+      if ($provider_id === 'arcgis_item') {
+        continue;
+      }
+      foreach ($provider['items'] as $key => $item) {
+        $sources = $item['content_doctor_report_sources'] ?? [];
+        if (!is_array($sources) || !in_array($url, $sources, TRUE)) {
+          continue;
+        }
+        if ($match) {
+          return NULL;
+        }
+        $match = [
+          'reference' => $provider_id . '/' . $key,
+          'label' => $item['label'],
+          'block' => $provider['block'],
+          'configuration' => $item['configuration'],
+        ];
+      }
+    }
+    return $match;
   }
 
   /**
@@ -110,7 +164,10 @@ final class Conversion {
   /**
    * Rechecks permissions, approval and revision immediately before saving.
    */
-  public function save(int $id, string $digest, string $text): bool {
+  public function save(int $id, string $digest, string $text, ?string $langcode = NULL): bool {
+    if (trim($text) === '' || strpbrk($text, '<>') !== FALSE) {
+      return FALSE;
+    }
     return $this->writer->write($id, function (NodeInterface $node) use ($digest, $text): bool {
       $plan = $this->plan($node);
       if (!$plan || !hash_equals($plan['digest'], $digest) || !isset($this->preview($plan, $text)['viewer'])) {
@@ -123,7 +180,7 @@ final class Conversion {
         'loading' => 'request',
       ]);
       return TRUE;
-    }, 'Replaced a reviewed frame with a visualization.');
+    }, 'Replaced a reviewed frame with a visualization.', $langcode);
   }
 
 }

@@ -75,18 +75,27 @@ final class ReportTest extends BrowserTestBase {
     $this->submitForm(['rule' => 'iframe'], 'Run diagnostics');
     $assert->linkNotExists('Review Trail map');
     $this->clickLink('Reset');
+    $this->submitForm(['revision' => (string) $node->getRevisionId(), 'severity' => 'high'], 'Run diagnostics');
+    $assert->elementTextContains('css', 'table tbody', 'High');
+    $assert->elementTextNotContains('css', 'table tbody', 'Styles');
     $this->clickLink('Review Trail map');
+    $assert->pageTextContains('Revision ' . $node->getRevisionId());
     $assert->responseNotContains('private_marker');
     $assert->pageTextContains('Move the behavior to a reviewed library.');
     $assert->buttonNotExists('Save unpublished draft');
     $assert->linkNotExists('Edit content');
     $this->clickLink('Back to Content Doctor');
+    $assert->fieldValueEquals('revision', (string) $node->getRevisionId());
     $revision = $node->getRevisionId();
     $node = $this->container->get('entity_type.manager')->getStorage('node')->loadUnchanged($node->id());
     $this->assertEquals($revision, $node->getRevisionId());
     $node->setNewRevision(TRUE);
     $node->set('field_details', ['value' => 'Reviewed']);
     $node->save();
+    $this->drupalGet($path, ['query' => ['revision' => $revision]]);
+    $assert->linkNotExists('Review Trail map');
+    $this->drupalGet($path . '/' . $node->id(), ['query' => ['revision' => $revision]]);
+    $assert->pageTextContains('This revision is unavailable.');
     $inspector = $this->container->get(Inspector::class);
     $this->assertCount(1, iterator_to_array($inspector->inventory(['node']), FALSE));
     $history = iterator_to_array($inspector->inventory(['node'], TRUE), FALSE);
@@ -106,6 +115,26 @@ final class ReportTest extends BrowserTestBase {
     $this->assertCount(51, $current);
     $this->assertCount(51, array_unique(array_column($current, 'id')));
     $this->assertCount(53, iterator_to_array($inspector->inventory(['node'], TRUE)));
+    // Stop in the second batch and resume from the last completed one.
+    foreach ([FALSE, TRUE] as $history) {
+      $full = array_column(iterator_to_array($inspector->inventory(['node'], $history)), 'revision');
+      $last = 0;
+      $progress = function (string $type, int $id) use (&$last): void {
+        $last = $id;
+      };
+      $partial = [];
+      foreach ($inspector->inventory(['node'], $history, 0, $progress) as $row) {
+        $partial[] = $row['revision'];
+        if ($last) {
+          break;
+        }
+      }
+      $this->assertGreaterThan(0, $last);
+      $rest = array_column(iterator_to_array($inspector->inventory(['node'], $history, $last)), 'revision');
+      $this->assertNotEmpty($rest);
+      $this->assertEqualsCanonicalizing(array_unique($full), array_unique([...$partial, ...$rest]));
+      $this->assertSame([], array_intersect(array_slice($partial, 0, -1), $rest));
+    }
     $this->drupalGet($path, ['query' => ['rule' => 'iframe', 'title' => 'Route']]);
     $assert->linkExists('Review Route 49');
     $this->clickLink('Next page');

@@ -10,5 +10,10 @@
     ],
     "require": {
         "drupal/core": "^10.3 || ^11"
+    },
+    "suggest": {
+        "drupal/field_guard": "Apply field restrictions to reports, saved layout inspection and operator inventory on compatible Drupal 11 sites.",
+        "drupal/entity_usage": "Show a sample of other accessible nodes using a flagged component.",
+        "drupal/paragraphs": "Include translated nested Paragraphs in reviews and usage checks."
     }
 }

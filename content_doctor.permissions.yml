@@ -6,3 +6,11 @@ create content doctor drafts:
   title: 'Create Content Doctor drafts'
   description: 'Prepare reviewed replacements on moderated content you can update.'
   restrict access: true
+record content doctor reviews:
+  title: 'Record Content Doctor reviews'
+  description: 'Claim a translation, record diagnostic scans and release your assignment.'
+  restrict access: true
+approve content doctor reviews:
+  title: 'Approve Content Doctor reviews'
+  description: 'Confirm a different reviewer’s recorded findings. Does not publish content.'
+  restrict access: true

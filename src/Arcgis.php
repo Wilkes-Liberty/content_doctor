@@ -3,7 +3,7 @@
 namespace Drupal\content_doctor;
 
 /**
- * Recognizes direct public ArcGIS map viewers without resolving remote URLs.
+ * Recognizes direct public ArcGIS viewers without resolving remote URLs.
  */
 final class Arcgis {
 
@@ -15,21 +15,43 @@ final class Arcgis {
   }
 
   /**
+   * Identifies ArcGIS Online URLs for routing to the native matcher only.
+   */
+  public static function isOnline(string $url): bool {
+    $host = rtrim(strtolower(parse_url($url, PHP_URL_HOST) ?: ''), '.');
+    return $host === 'arcgis.com' || str_ends_with($host, '.arcgis.com');
+  }
+
+  /**
    * Matches one unambiguous map ID on a known viewer path.
    */
   public static function map(string $url): ?string {
+    return self::item($url, 'webmap', [
+      '/apps/mapviewer/index.html',
+      '/home/webmap/viewer.html',
+      '/apps/embed/index.html',
+    ]);
+  }
+
+  /**
+   * Matches one unambiguous scene ID on the native Scene Viewer path.
+   */
+  public static function scene(string $url): ?string {
+    return self::item($url, 'webscene', ['/home/webscene/viewer.html']);
+  }
+
+  /**
+   * Finds a native item without normalizing or navigating to the destination.
+   */
+  private static function item(string $url, string $key, array $paths): ?string {
     if (!self::accepts($url) || str_contains($url, '#')
-      || !in_array(strtolower(parse_url($url, PHP_URL_PATH) ?: ''), [
-        '/apps/mapviewer/index.html',
-        '/home/webmap/viewer.html',
-        '/apps/embed/index.html',
-      ], TRUE)) {
+      || !in_array(strtolower(parse_url($url, PHP_URL_PATH) ?: ''), $paths, TRUE)) {
       return NULL;
     }
     $query = parse_url($url, PHP_URL_QUERY) ?: '';
     // Require one literal key. Duplicate or nested values are ambiguous.
-    if (!preg_match('/(?:^|&)webmap=([0-9a-f]{32})(?:&|$)/D', $query, $match)
-      || preg_match_all('/(?:^|[&;])webmap(?:=|\[)/i', rawurldecode($query)) !== 1) {
+    if (!preg_match('/(?:^|&)' . $key . '=([0-9a-f]{32})(?:&|$)/D', $query, $match)
+      || preg_match_all('/(?:^|[&;])' . $key . '(?:=|\[)/i', rawurldecode($query)) !== 1) {
       return NULL;
     }
     return $match[1];

@@ -5,6 +5,8 @@ namespace Drupal\content_doctor\Form;
 use Drupal\content_doctor\Comparison;
 use Drupal\content_doctor\Conversion;
 use Drupal\content_doctor\Inspector;
+use Drupal\content_doctor\ReviewLog;
+use Drupal\Core\Datetime\DateFormatterInterface;
 use Drupal\Core\Form\FormBase;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Url;
@@ -16,16 +18,28 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  */
 final class Review extends FormBase {
 
+  private const FILTERS = ['page', 'title', 'rule', 'severity', 'revision'];
+
   /**
    * Constructs the review form.
    */
-  public function __construct(protected Inspector $inspector, protected Conversion $conversion) {}
+  public function __construct(
+    protected Inspector $inspector,
+    protected Conversion $conversion,
+    protected ReviewLog $reviews,
+    protected DateFormatterInterface $dates,
+  ) {}
 
   /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container): static {
-    return new self($container->get(Inspector::class), $container->get(Conversion::class));
+    return new self(
+      $container->get(Inspector::class),
+      $container->get(Conversion::class),
+      $container->get(ReviewLog::class),
+      $container->get('date.formatter'),
+    );
   }
 
   /**
@@ -42,46 +56,118 @@ final class Review extends FormBase {
     $form['#cache']['max-age'] = 0;
     $form['#attached']['library'][] = 'content_doctor/review';
     $form['#attributes']['class'][] = 'content-doctor';
-    $filters = array_intersect_key($this->getRequest()->query->all(), array_flip(['page', 'title', 'rule']));
+    $filters = array_intersect_key($this->getRequest()->query->all(), array_flip(self::FILTERS));
     $form['return'] = [
       '#type' => 'link',
       '#title' => $this->t('Back to Content Doctor'),
       '#url' => Url::fromRoute('content_doctor.report', [], ['query' => $filters]),
     ];
+    if (!$candidate || !$this->inspector->canReview($candidate)) {
+      $form['unavailable'] = ['#plain_text' => $this->t('This review is unavailable.')];
+      return $form;
+    }
+    if (isset($filters['revision']) && $filters['revision'] !== (string) $candidate->getRevisionId()) {
+      $form['unavailable'] = ['#plain_text' => $this->t('This revision is unavailable. Return to the report to check the current revision.')];
+      return $form;
+    }
+    $requested = $this->getRequest()->query->get('translation', $candidate->language()->getId());
+    if (!$candidate->hasTranslation($requested) || !$this->inspector->canReview($candidate->getTranslation($requested))) {
+      $form['unavailable'] = ['#plain_text' => $this->t('The requested translation is unavailable. Return to the report to select another item.')];
+      return $form;
+    }
+    $candidate = $candidate->getTranslation($requested);
     $form['heading'] = ['#markup' => $this->t('<h2>@title</h2>', ['@title' => $candidate->label()])];
-    $rules = content_doctor_guidance();
-    $rows = [];
-    foreach (array_keys($candidate->getTranslationLanguages()) as $language) {
-      $translation = $candidate->getTranslation($language);
-      foreach ($this->inspector->review($translation) as $finding) {
-        $field = $finding['label'] ?? $translation->getFieldDefinition($finding['field'])->getLabel();
-        if (isset($finding['parent_field'])) {
-          $field = $this->t('@parent, paragraph @position, @child', [
-            '@parent' => $translation->getFieldDefinition($finding['parent_field'])->getLabel(),
-            '@position' => $finding['position'],
-            '@child' => $field,
-          ]);
-        }
-        foreach ($finding['codes'] as $code) {
-          [$label, $advice] = $rules[$code] ?? [$this->t('Manual review'), $this->t('Ask the content owner.')];
-          $rows[] = [
-            $this->t('@field (@language), item @number, @property', [
-              '@field' => $field,
-              '@language' => $language,
-              '@number' => $finding['delta'] + 1,
-              '@property' => $finding['property'],
-            ]),
-            $this->t('<strong>@label</strong><br>@advice', ['@label' => $label, '@advice' => $advice]),
+    $languages = $candidate->getTranslationLanguages();
+    if (count($languages) > 1) {
+      $items = [];
+      foreach ($languages as $code => $language) {
+        if ($code !== $requested && $this->inspector->canReview($candidate->getTranslation($code))) {
+          $items[] = [
+            '#type' => 'link',
+            '#title' => $this->t('Review @language', ['@language' => $language->getName()]),
+            '#url' => Url::fromRoute('content_doctor.review', ['candidate' => $candidate->id()], ['query' => $filters + ['translation' => $code]]),
           ];
         }
       }
+      $form['languages'] = [
+        '#theme' => 'item_list',
+        '#title' => $this->t('Reviewing @language. A draft changes only this translation.', ['@language' => $candidate->language()->getName()]),
+        '#items' => $items,
+      ];
+    }
+    $rules = content_doctor_guidance();
+    $priorities = content_doctor_priorities();
+    $groups = [];
+    $hosts = [];
+    $findings = $this->inspector->review($candidate, $limited, $hosts);
+    foreach ($findings as $finding) {
+      $field = $finding['label'] ?? $candidate->getFieldDefinition($finding['field'])->getLabel();
+      foreach (array_reverse($finding['trail'] ?? []) as [, $position, $label]) {
+        $field = $this->t('@parent, item @position, @child', [
+          '@parent' => $label,
+          '@position' => $position,
+          '@child' => $field,
+        ]);
+      }
+      foreach ($finding['codes'] as $code) {
+        [$label, $advice] = $rules[$code] ?? [$this->t('Manual review'), $this->t('Ask the content owner.')];
+        $priority = $this->inspector->priority($code);
+        $groups[$priority][] = [
+          $this->t('@field (@language), item @number, @property', [
+            '@field' => $field,
+            '@language' => $requested,
+            '@number' => $finding['delta'] + 1,
+            '@property' => $finding['property'],
+          ]),
+          $this->t('<strong>@priority — @label</strong><br>@advice', [
+            '@priority' => $priorities[$priority],
+            '@label' => $label,
+            '@advice' => $advice,
+          ]),
+          $this->t('@type @id, Revision @revision', [
+            '@type' => $finding['entity_type'],
+            '@id' => $finding['id'],
+            '@revision' => $finding['revision'] ?? $this->t('Unavailable'),
+          ]),
+        ];
+      }
+    }
+    if ($limited) {
+      $form['limited'] = ['#plain_text' => $this->t('Only the first 32 references were checked. Ask an administrator for a full inventory.')];
+    }
+    $rows = [];
+    foreach (array_keys($priorities) as $priority) {
+      $rows = array_merge($rows, $groups[$priority] ?? []);
     }
     $form['findings'] = [
       '#type' => 'table',
-      '#header' => [$this->t('Location'), $this->t('Finding and recommendation')],
+      '#attributes' => ['class' => ['content-doctor-findings']],
+      '#header' => [$this->t('Location'), $this->t('Priority, finding and recommendation'), $this->t('Source')],
       '#rows' => $rows,
       '#empty' => $this->t('No current findings in fields you can view.'),
     ];
+    if ($hosts) {
+      $items = [];
+      foreach ($hosts as $host) {
+        $query = ['translation' => $requested, 'revision' => $host->getRevisionId()];
+        $items[] = [
+          '#type' => 'link',
+          '#title' => $this->t('Review @title', ['@title' => $host->label()]),
+          '#url' => Url::fromRoute('content_doctor.review', ['candidate' => $host->id()], ['query' => $query]),
+        ];
+      }
+      $form['hosts'] = [
+        '#theme' => 'item_list',
+        '#title' => $this->t('Other content using flagged components (sample from Entity Usage)'),
+        '#items' => $items,
+      ];
+    }
+    $summary = $this->reviews->summary($candidate, $findings, $limited);
+    if ($summary) {
+      $form_state->set('review_node', (int) $candidate->id());
+      $form_state->set('review_language', $requested);
+      $form['record'] = $this->reviewPanel($summary);
+    }
     $edit = $candidate->toUrl('edit-form');
     if ($edit->access()) {
       $form['edit'] = ['#type' => 'link', '#title' => $this->t('Edit content'), '#url' => $edit];
@@ -89,7 +175,7 @@ final class Review extends FormBase {
     $plan = $this->conversion->plan($candidate);
     if (!$plan) {
       if ($rows) {
-        $form['manual'] = ['#markup' => $this->t('<p>Manual review required. Guided conversion needs a single approved map, an empty Visualization field and permission to create a moderated draft.</p>')];
+        $form['manual'] = ['#markup' => $this->t('<p>Manual review required. Guided conversion needs an exact match to one approved visualization, an empty Visualization field and permission to create a moderated draft.</p>')];
       }
       return $form;
     }
@@ -97,10 +183,11 @@ final class Review extends FormBase {
       return $form;
     }
     $form_state->set('id', (int) $candidate->id());
+    $form_state->set('language', $plan['language']);
     $text = $form_state->get('preview');
     $current = [
       'source' => [
-        '#markup' => $this->t('<p>@source contains an embedded map. Review the published page to check its tools and layers.</p>', [
+        '#markup' => $this->t('<p>@source contains an embedded visualization. Review the published page to check its data and controls.</p>', [
           '@source' => $candidate->getFieldDefinition($plan['source'])->getLabel(),
         ]),
       ],
@@ -123,7 +210,7 @@ final class Review extends FormBase {
         '#default_value' => $form_state->get('description') ?? '',
         '#type' => 'textarea',
         '#title' => $this->t('Text alternative'),
-        '#description' => $this->t('Describe the key findings for readers who cannot use the interactive map.'),
+        '#description' => $this->t('Describe the key findings for readers who cannot use the interactive visualization.'),
         '#required' => TRUE,
       ];
       $form['actions']['preview'] = ['#type' => 'submit', '#value' => $this->t('Preview replacement')];
@@ -141,6 +228,89 @@ final class Review extends FormBase {
     }
     $form['comparison'] = Comparison::build($current, $proposed);
     return $form;
+  }
+
+  /**
+   * Keeps review actions separate from drafting or publishing a change.
+   */
+  private function reviewPanel(array $summary): array {
+    $states = [
+      'open' => $this->t('Available for review'),
+      'mine' => $this->t('Assigned to you'),
+      'assigned' => $this->t('Assigned to another reviewer'),
+      'approved' => $this->t('Current findings approved'),
+    ];
+    $labels = [
+      'claim' => $this->t('Assign to me'),
+      'rescan' => $this->t('Record a new scan'),
+      'rollback' => $this->t('Record a scan after rollback'),
+      'release' => $this->t('Release assignment'),
+      'approve' => $this->t('Approve findings'),
+    ];
+    $events = [
+      'claim' => $this->t('Assigned'),
+      'rescan' => $this->t('Rescanned'),
+      'rollback' => $this->t('Scanned after reported rollback'),
+      'release' => $this->t('Released'),
+      'approve' => $this->t('Approved'),
+    ];
+    $panel = [
+      '#type' => 'details',
+      '#weight' => 50,
+      '#title' => $this->t('Diagnostic review — @state', ['@state' => $states[$summary['state']]]),
+      '#open' => TRUE,
+      '#description' => $this->t('Record a scan to request a second review. A different reviewer can approve a complete scan of the current revision. Use the rollback scan only after restoring a revision through editorial controls. These actions leave publication and drafts unchanged. Assignments expire after seven days.'),
+      'review_stamp' => ['#type' => 'hidden', '#default_value' => $summary['token']],
+    ];
+    foreach ($summary['actions'] as $action) {
+      $panel[$action] = [
+        '#type' => 'submit',
+        '#value' => $labels[$action],
+        '#name' => 'review_' . $action,
+        '#review_action' => $action,
+        '#submit' => ['::recordReview'],
+        '#limit_validation_errors' => [['review_stamp']],
+        '#attributes' => ['formnovalidate' => 'formnovalidate'],
+      ];
+    }
+    $rows = [];
+    foreach (array_reverse($summary['history']) as $event) {
+      $rows[] = [
+        $this->dates->format($event['time'], 'short'),
+        $event['revision'],
+        $events[$event['action']],
+        $event['limited'] ? $this->t('Partial') : ($event['count'] ?? '—'),
+      ];
+    }
+    $panel['history'] = [
+      '#type' => 'table',
+      '#caption' => $this->t('Recent decisions for this translation'),
+      '#header' => [$this->t('Date'), $this->t('Revision'), $this->t('Action'), $this->t('Flagged values')],
+      '#rows' => $rows,
+      '#empty' => $this->t('No reviews recorded.'),
+    ];
+    return $panel;
+  }
+
+  /**
+   * Rechecks the current translation before recording the requested action.
+   */
+  public function recordReview(array &$form, FormStateInterface $form_state): void {
+    $id = $form_state->get('review_node');
+    $language = $form_state->get('review_language');
+    $action = $form_state->getTriggeringElement()['#review_action'];
+    // The first submit button can be selected implicitly by Form API.
+    // Only a named action with the original posted token can change a record.
+    $input = $form_state->getUserInput();
+    $stamp = $input['review_stamp'] ?? NULL;
+    if (isset($input['review_' . $action]) && is_string($stamp) && $this->reviews->record($id, $language, $action, $stamp)) {
+      $this->messenger()->addStatus($this->t('Review updated. Content has not changed.'));
+    }
+    else {
+      $this->messenger()->addWarning($this->t('The assignment, findings or access changed. Check this translation before trying again.'));
+    }
+    $filters = array_intersect_key($this->getRequest()->query->all(), array_flip(self::FILTERS));
+    $form_state->setRedirect('content_doctor.review', ['candidate' => $id], ['query' => $filters + ['translation' => $language]]);
   }
 
   /**
@@ -165,10 +335,13 @@ final class Review extends FormBase {
    */
   public function submitForm(array &$form, FormStateInterface $form_state): void {
     if ($form_state->get('preview') === NULL) {
+      if (!isset($form['actions']['preview'])) {
+        return;
+      }
       $form_state->set('preview', trim($form_state->getValue('alternative')))->setRebuild();
       return;
     }
-    if (!isset($form['actions']['save']) || !$this->conversion->save($form_state->get('id'), $form_state->get('digest'), $form_state->get('preview'))) {
+    if (!isset($form['actions']['save']) || !$this->conversion->save($form_state->get('id'), $form_state->get('digest'), $form_state->get('preview'), $form_state->get('language'))) {
       $this->messenger()->addWarning($this->t('The source, approval, permissions or validation changed. No draft was saved. Review the current page again.'));
     }
     else {

@@ -1,0 +1,26 @@
+langcode: en
+status: true
+dependencies:
+  module:
+    - content_doctor
+    - tour
+id: content-doctor-review
+label: 'Check a translation'
+module: content_doctor
+routes:
+  -
+    route_name: content_doctor.review
+tips:
+  check-fields:
+    id: check-fields
+    plugin: text
+    label: 'Check the field and source'
+    weight: 1
+    selector: .content-doctor-findings
+    body: '<p>Follow the location to the original field. Shared content may affect multiple pages. Compare a proposed replacement with the original before saving a draft.</p>'
+  review-again:
+    id: review-again
+    plugin: text
+    label: 'Record a second review'
+    weight: 2
+    body: '<p>With review permissions, assign this translation to yourself and record a scan. A different reviewer can approve the findings. Use the normal editorial process for publication, then scan again.</p>'
