@@ -119,7 +119,7 @@ final class ReviewAuditTest extends KernelTestBase {
    * Checks opt-in, successful operations, replay rejection and removal.
    */
   public function testLifecycle(): void {
-    $this->assertFalse($this->container->has('audit_chain.logger'));
+    $this->assertFalse($this->container->get('module_handler')->moduleExists('audit_chain'));
     $this->container->get('current_user')->setAccount($this->reviewer);
     $this->assertTrue($this->record('claim'));
     $this->container->get('module_installer')->install(['audit_chain']);
