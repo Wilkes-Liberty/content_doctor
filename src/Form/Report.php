@@ -136,10 +136,11 @@ final class Report extends FormBase {
       $labels = [];
       $matches = [];
       foreach (array_keys($node->getTranslationLanguages()) as $lang) {
-        foreach ($this->inspector->review($node->getTranslation($lang), $limited) as $finding) {
+        $translation = $node->getTranslation($lang);
+        foreach ($this->inspector->review($translation, $limited) as $finding) {
           foreach ($finding['codes'] as $code) {
             if ($this->inspector->matches([$code], $rule, $severity)) {
-              $matches[$lang] = TRUE;
+              $matches[$lang] = $translation;
               $priority = $this->inspector->priority($code);
               $labels[$priority][$code] = $rules[$code][0] ?? $this->t('Manual review');
             }
@@ -157,16 +158,28 @@ final class Report extends FormBase {
             ]);
           }
         }
-        $review = $filters + ['translation' => array_key_first($matches)];
+        // Each visible match gets one link, even with multiple findings.
+        $single = count($matches) === 1;
+        $links = [];
+        foreach ($matches as $lang => $translation) {
+          $query = $filters + ['translation' => $lang];
+          $links[] = [
+            '#type' => 'link',
+            '#title' => $single
+              ? $this->t('Review @title', ['@title' => $translation->label()])
+              : $this->t('Review @title (@language)', [
+                '@title' => $translation->label(),
+                '@language' => $translation->language()->getName(),
+              ]),
+            '#url' => Url::fromRoute('content_doctor.review', ['candidate' => $node->id()], ['query' => $query]),
+          ];
+        }
+        $languages = $single
+          ? ['#plain_text' => array_key_first($matches)]
+          : ['#theme' => 'item_list', '#items' => $links];
         $rows[] = [
-          [
-            'data' => [
-              '#type' => 'link',
-              '#title' => $this->t('Review @title', ['@title' => $node->label()]),
-              '#url' => Url::fromRoute('content_doctor.review', ['candidate' => $node->id()], ['query' => $review]),
-            ],
-          ],
-          ['data' => ['#plain_text' => implode(', ', array_keys($matches))]],
+          ['data' => $single ? $links[0] : ['#plain_text' => $node->label()]],
+          ['data' => $languages],
           $node->getRevisionId(),
           ['data' => ['#theme' => 'item_list', '#items' => $groups]],
         ];

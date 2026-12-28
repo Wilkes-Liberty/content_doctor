@@ -18,9 +18,12 @@ access and verification. The instructions below also work without Help.
    a default node revision ID. The report excludes historical and pending
    revisions. Use a finding or priority filter to narrow each page further.
    When both are selected the same finding must match both.
-3. Results group findings by priority for each node revision. Open a review
-   to see every finding in the selected translation, including source entity,
-   revision, location and suggested next step. Approval covers the full scan.
+3. Results group findings by priority for each node revision. When several
+   translations match, choose a review link in **Languages**. With one
+   match, use the title link. **Back to Content Doctor** keeps the filters
+   and results page. A review shows all findings in the chosen translation,
+   including source entity, revision, location and suggested next step.
+   Approval covers the full scan.
    If the selected revision changed, reset the filter and repeat the search.
    Use the normal edit form for manual corrections.
 4. Run diagnostics again after the reviewed revision is published.
@@ -36,7 +39,7 @@ report when multiple hosts share an item or a reference is inaccessible.
 ### Optional access and usage checks
 
 Content Doctor works with ordinary Drupal entity and field access. Neither
-of these integrations requires a connector or a separate Content Doctor
+of these integrations requires the [Drupal MCP Connector](https://www.npmjs.com/package/drupal-mcp-connector) or a separate Content Doctor
 submodule.
 
 - **Field Guard**. On Drupal 11.4 or later in the 11.x series, I tested
@@ -165,7 +168,7 @@ revert it there if needed.
 ### Allow an approved report
 
 A site integration can opt an approved non-map report into guided replacement
-by adding `content_doctor_report_sources` to its existing Visualizations item
+by adding `content_doctor_report_sources` to its existing [Visualizations](https://www.drupal.org/project/visualizations) item
 in `hook_visualizations_info()` or its alter hook. Supply a list of exact
 public HTTPS frame URLs for the report. For example, an existing provider item
 could use this definition.
@@ -266,17 +269,17 @@ revision isolation, alias preservation and duplicate prevention.
 
 GPL-2.0-or-later. [Issue queue](https://git.drupalcode.org/project/content_doctor/-/work_items).
 
-## Optional audit and connector features
+## Optional audit logging and governed reads
 
-The base module works without a connector, MCP Sentinel or Audit Chain.
+The base module works without the [Drupal MCP Connector](https://www.npmjs.com/package/drupal-mcp-connector), [MCP Sentinel](https://www.drupal.org/project/mcp_sentinel) or [Audit Chain](https://www.drupal.org/project/audit_chain).
 Both features below are off by default. Leave them disabled on sites that
 have no approval for the corresponding integration.
 
 - Use [Audit Chain](modules/content_doctor_audit_chain/README.md) to record completed review actions.
   This operates within Drupal and works without MCP.
 - Use the [read-only MCP tool](modules/content_doctor_mcp/README.md) to inspect a published translation for diagnostic counts.
-  Enable this only on approved sites with MCP Sentinel governance, a
-  verified identity, explicit read permissions and a connector mapping.
+  Enable this only on approved sites with [MCP Sentinel](https://www.drupal.org/project/mcp_sentinel) governance, a
+  verified identity, explicit read permissions and a site-specific tool mapping.
 
 Neither feature grants roles automatically. Review the requirements and
 privacy settings for each feature separately before enabling it.

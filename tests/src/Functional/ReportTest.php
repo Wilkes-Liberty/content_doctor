@@ -6,6 +6,7 @@ use Drupal\content_doctor\Inspector;
 use Drupal\content_doctor\Markup;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
+use Drupal\language\Entity\ConfigurableLanguage;
 use Drupal\Tests\BrowserTestBase;
 
 /**
@@ -25,6 +26,44 @@ final class ReportTest extends BrowserTestBase {
    * {@inheritdoc}
    */
   protected $defaultTheme = 'stark';
+
+  /**
+   * Opens each matching language directly and omits a withdrawn translation.
+   */
+  public function testLanguageLinks(): void {
+    $this->container->get('module_installer')->install(['language']);
+    ConfigurableLanguage::createFromLangcode('fr')->save();
+    $this->drupalPlaceBlock('system_main_block');
+    $this->drupalCreateContentType(['type' => 'article']);
+    $storage = FieldStorageConfig::create([
+      'field_name' => 'field_copy',
+      'entity_type' => 'node',
+      'type' => 'text_long',
+      'translatable' => TRUE,
+    ]);
+    $storage->save();
+    FieldConfig::create(['field_storage' => $storage, 'bundle' => 'article', 'label' => 'Copy', 'translatable' => TRUE])->save();
+    $values = ['status' => 1, 'field_copy' => ['value' => '<img><img>']];
+    $node = $this->drupalCreateNode(['type' => 'article', 'langcode' => 'en', 'title' => 'River'] + $values);
+    $node->addTranslation('fr', ['title' => 'Fleuve'] + $values);
+    $node->save();
+    $this->drupalLogin($this->drupalCreateUser(['access content', 'review content doctor findings']));
+    $path = 'admin/content/content-doctor';
+    $this->drupalGet($path, ['query' => ['rule' => 'alternative', 'severity' => 'medium']]);
+    $assert = $this->assertSession();
+    $assert->linkExists('Review River (English)');
+    $assert->linkExists('Review Fleuve (French)');
+    $this->clickLink('Review Fleuve (French)');
+    $assert->elementExists('xpath', '//h2[normalize-space(.)="Fleuve"]');
+    $this->clickLink('Back to Content Doctor');
+    $assert->fieldValueEquals('rule', 'alternative');
+    $assert->fieldValueEquals('severity', 'medium');
+    $node->getTranslation('fr')->setUnpublished()->save();
+    $this->drupalGet($path);
+    $assert->linkExists('Review River');
+    $assert->responseNotContains('Fleuve');
+    $assert->responseNotContains('translation=fr');
+  }
 
   /**
    * Checks the published report, private revision inventory and safe output.
