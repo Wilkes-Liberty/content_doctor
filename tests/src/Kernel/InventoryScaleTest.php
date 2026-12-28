@@ -95,7 +95,7 @@ final class InventoryScaleTest extends KernelTestBase {
     $encoded = json_encode($rows, JSON_THROW_ON_ERROR);
     $this->assertStringNotContainsString('private_marker', $encoded);
     $this->assertStringNotContainsString($secret, $encoded);
-    $this->assertSame(20, count($batches));
+    $this->assertCount(20, $batches);
     $this->assertSame(50, $batches[0][2]);
     $this->assertSame(50, $batches[18][2]);
     $this->assertSame(50, $batches[19][2]);
@@ -112,9 +112,9 @@ final class InventoryScaleTest extends KernelTestBase {
       }
     }
     $this->assertGreaterThan(0, $last);
-    $this->assertSame(51, count($partial));
+    $this->assertCount(51, $partial);
     $rest = array_column(iterator_to_array($inspector->inventory(['node'], FALSE, $last), FALSE), 'id');
-    $this->assertSame(self::CORPUS, count(array_unique([...$partial, ...$rest])));
+    $this->assertCount(self::CORPUS, array_unique([...$partial, ...$rest]));
     $this->assertSame([], array_intersect(array_slice($partial, 0, -1), $rest));
     $this->assertContains((int) end($partial), array_map('intval', $rest));
     $this->assertSame($ids[0], (int) $rows[0]['id']);

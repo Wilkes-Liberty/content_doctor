@@ -15,7 +15,7 @@ content_doctor.review:
     _form: '\Drupal\content_doctor\Form\Review'
   requirements:
     _permission: 'review content doctor findings'
-    _entity_access: 'candidate.view'
+    _custom_access: '\Drupal\content_doctor\Form\Review::access'
     candidate: '\d+'
   options:
     no_cache: true

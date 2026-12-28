@@ -2,12 +2,12 @@
 
 ## 1.0.0-beta1
 
-Reports and reviews stay on published translations, including when a
-reviewer can view unpublished content. Operator inventory still includes
-unpublished default revisions. Help, the optional review tour and the
-report styles cover cancellation, keyboard focus, reduced motion and
-narrow viewports. Site priority overrides survive later configuration
-changes.
+Title searches and page counts exclude unpublished translations. Reviewers
+can open published translations even when the original is unpublished.
+The operator inventory still includes unpublished default revisions.
+Help, the optional review tour and the report styles cover cancellation,
+keyboard focus, reduced motion and narrow viewports. Site priority
+overrides survive later configuration changes.
 
 A thousand-node inventory stays in 50-item batches, and an interrupted
 Drush scan resumes from the last completed ID. The report pages 25
@@ -17,9 +17,10 @@ uninstall and a later restore. Nodes keep their revision IDs through
 those steps.
 
 Rebuild Drupal caches after updating. No new permissions or configuration
-are required. Remaining checks that need live systems are a Drupal MCP
-Connector session, confirmation on physical screen-reader devices and
-the Drupal.org packaging pipeline. See the
+are required. Remaining checks include a live
+[Drupal MCP Connector](https://www.npmjs.com/package/drupal-mcp-connector)
+session, screen reader tests on physical devices and the Drupal.org
+packaging pipeline. See the
 [Drupal.org work items](https://git.drupalcode.org/project/content_doctor/-/work_items).
 
 ## 1.0.0-alpha3

@@ -16,11 +16,12 @@ access and verification. The instructions below also work without Help.
 1. Enable Content Doctor and grant **Review Content Doctor findings** to
    trusted reviewers. No roles receive permissions during installation.
 2. Open **Content → Content Doctor**. Each page scans up to 25 accessible
-   nodes and their published translations. Narrow the title search or enter
-   a default node revision ID. The report excludes unpublished translations
-   even when the reviewer can view unpublished content. Historical revisions
-   and pending drafts stay off the report. Use a finding or priority filter
-   to narrow each page further.
+   nodes and their published translations. Search by title or enter a default
+   node revision ID. A title must match a published translation for the node
+   to appear. You can review a published translation even if the original
+   is unpublished. Unpublished translations, historical revisions and pending
+   drafts stay off the report, even for reviewers who can see them elsewhere.
+   Use a finding or priority filter to narrow each page further.
    If you select both filters, the same finding must match both.
 3. Results group findings by priority for each node revision. When several
    translations match, choose a review link in **Languages**. With one
