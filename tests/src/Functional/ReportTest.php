@@ -296,4 +296,39 @@ final class ReportTest extends BrowserTestBase {
     $this->assertEquals($revision, $this->container->get('entity_type.manager')->getStorage('node')->loadUnchanged($node->id())->getRevisionId());
   }
 
+  /**
+   * Pages 26 matching nodes at 25 per page and keeps the finding filter.
+   */
+  public function testPagerKeepsFiltersAcrossPages(): void {
+    $this->drupalPlaceBlock('system_main_block');
+    $this->drupalCreateContentType(['type' => 'article']);
+    for ($index = 0; $index < 26; $index++) {
+      $this->drupalCreateNode([
+        'type' => 'article',
+        'title' => sprintf('Corpus %02d', $index),
+        'status' => 1,
+        'body' => ['value' => '<script>private_marker</script>'],
+      ]);
+    }
+    $this->drupalLogin($this->drupalCreateUser(['access content', 'review content doctor findings']));
+    $this->drupalGet('admin/content/content-doctor', ['query' => ['rule' => 'script']]);
+    $assert = $this->assertSession();
+    $assert->pageTextContains('Page 1 of 2');
+    $assert->linkExists('Next page');
+    $assert->linkNotExists('Previous page');
+    $assert->elementsCount('css', '.content-doctor-results tbody tr', 25);
+    $assert->responseNotContains('private_marker');
+    $this->clickLink('Next page');
+    $assert->pageTextContains('Page 2 of 2');
+    $assert->linkExists('Previous page');
+    $assert->linkNotExists('Next page');
+    $assert->elementsCount('css', '.content-doctor-results tbody tr', 1);
+    $assert->fieldValueEquals('rule', 'script');
+    $assert->linkExists('Review Corpus 00');
+    $this->clickLink('Previous page');
+    $assert->pageTextContains('Page 1 of 2');
+    $assert->linkExists('Review Corpus 25');
+    $assert->linkNotExists('Review Corpus 00');
+  }
+
 }

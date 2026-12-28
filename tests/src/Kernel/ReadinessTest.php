@@ -109,4 +109,78 @@ final class ReadinessTest extends KernelTestBase {
     $this->assertStringNotContainsString('private_marker', json_encode($snapshot, JSON_THROW_ON_ERROR));
   }
 
+  /**
+   * Repeats a populated priority export and import without rewriting nodes.
+   */
+  public function testDoubleConfigExportImport(): void {
+    $this->config('content_doctor.settings')->set('severity', [
+      'script' => 'low',
+      'iframe' => 'high',
+      'rule_empty_link' => 'high',
+      'deprecated' => 'medium',
+    ])->save();
+    $storage = $this->container->get('config.storage');
+    $first = $storage->read('content_doctor.settings');
+    $this->assertIsArray($first);
+    $this->assertSame('low', $first['severity']['script']);
+    $this->config('content_doctor.settings')->set('severity.script', 'high')->save();
+    $this->assertTrue($storage->write('content_doctor.settings', $first));
+    $this->container->get('config.factory')->reset('content_doctor.settings');
+    $this->assertSame('low', $this->container->get(Inspector::class)->priority('script'));
+    $second = $storage->read('content_doctor.settings');
+    $this->assertSame($first, $second);
+    $this->assertTrue($storage->write('content_doctor.settings', $second));
+    $this->container->get('config.factory')->reset('content_doctor.settings');
+    $third = $storage->read('content_doctor.settings');
+    $this->assertSame($first, $third);
+    $this->assertSame('high', $this->container->get(Inspector::class)->priority('iframe'));
+    $this->assertSame('high', $this->container->get(Inspector::class)->priority('rule_empty_link'));
+  }
+
+  /**
+   * Restores populated alpha-era priorities after uninstall.
+   *
+   * Nodes keep their original revision IDs.
+   */
+  public function testPopulatedAlphaPrioritiesRollback(): void {
+    $alpha = [
+      'script' => 'high',
+      'iframe' => 'medium',
+      'style' => 'low',
+      'deprecated' => 'medium',
+      'active' => 'high',
+      'rule_empty_link' => 'high',
+    ];
+    $this->config('content_doctor.settings')->set('severity', $alpha)->save();
+    $storage = $this->container->get('config.storage');
+    $snapshot = $storage->read('content_doctor.settings');
+    $this->assertIsArray($snapshot);
+    $node = Node::create([
+      'type' => 'article',
+      'title' => 'Alpha route',
+      'status' => 1,
+      'uid' => 1,
+      'field_copy' => ['value' => '<script>private_marker</script>', 'format' => 'plain_text'],
+    ]);
+    $node->save();
+    $revision = $node->getRevisionId();
+    $this->config('content_doctor.settings')->set('severity.script', 'low')->save();
+    $this->assertSame('low', $this->container->get(Inspector::class)->priority('script'));
+    $this->assertTrue($storage->write('content_doctor.settings', $snapshot));
+    $this->container->get('config.factory')->reset('content_doctor.settings');
+    $this->assertTrue($storage->write('content_doctor.settings', $snapshot));
+    $this->container->get('config.factory')->reset('content_doctor.settings');
+    $this->assertSame($alpha, $this->config('content_doctor.settings')->get('severity'));
+    $this->assertSame('high', $this->container->get(Inspector::class)->priority('script'));
+    $this->container->get('module_installer')->uninstall(['content_doctor']);
+    $this->container->get('module_installer')->install(['content_doctor']);
+    $this->assertNull($this->config('content_doctor.settings')->get('severity.script'));
+    $storage = $this->container->get('config.storage');
+    $this->assertTrue($storage->write('content_doctor.settings', $snapshot));
+    $this->container->get('config.factory')->reset('content_doctor.settings');
+    $this->assertSame($alpha, $this->config('content_doctor.settings')->get('severity'));
+    $this->assertSame($revision, $this->container->get('entity_type.manager')->getStorage('node')->loadUnchanged($node->id())->getRevisionId());
+    $this->assertStringNotContainsString('private_marker', json_encode($snapshot, JSON_THROW_ON_ERROR));
+  }
+
 }

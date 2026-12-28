@@ -269,6 +269,15 @@ grant changes and removal. These tests run without [MCP Sentinel](https://www.dr
 With both provider modules available, also run
 tests/integration/MapDraftTest.php for approval withdrawal, preview,
 revision isolation, alias preservation and duplicate prevention.
+InventoryScaleTest, InventoryResumeTest and ReportTest cover thousand-node
+batches, an interrupted Drush resume and 25-item report paging.
+
+From tests/playwright, against a site with findings and an approved
+visualization candidate, run the keyboard, 320px, Help, Tour and
+reduced-motion checks:
+
+    npm install
+    CONTENT_DOCTOR_BASE_URL=http://127.0.0.1:8888 npm test
 
 ## Optional audit logging and governed reads
 

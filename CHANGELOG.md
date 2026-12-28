@@ -9,10 +9,18 @@ report styles cover cancellation, keyboard focus, reduced motion and
 narrow viewports. Site priority overrides survive later configuration
 changes.
 
+A thousand-node inventory stays in 50-item batches, and an interrupted
+Drush scan resumes from the last completed ID. The report pages 25
+accessible nodes at a time and keeps filters on the next page. Populated
+priority overrides survive a double configuration export and import,
+uninstall and a later restore. Nodes keep their revision IDs through
+those steps.
+
 Rebuild Drupal caches after updating. No new permissions or configuration
-are required. See the
-[Drupal.org work items](https://git.drupalcode.org/project/content_doctor/-/work_items)
-for remaining live connector, packaging pipeline and accessibility checks.
+are required. Remaining checks that need live systems are a Drupal MCP
+Connector session, confirmation on physical screen-reader devices and
+the Drupal.org packaging pipeline. See the
+[Drupal.org work items](https://git.drupalcode.org/project/content_doctor/-/work_items).
 
 ## 1.0.0-alpha3
 

@@ -588,7 +588,8 @@ final class EditorialTest extends KernelTestBase {
       $usage->registerUsage($child->id(), 'block_content', $host->id(), 'node', 'en', (int) $host->getRevisionId(), 'test', 'field_piece');
     }
     $inspector->review($source, $limited, $hosts);
-    $this->assertCount(2, $hosts);
+    // Unpublished hosts stay off reviews even for accounts that can view them.
+    $this->assertSame([(int) $other->id()], array_keys($hosts));
     $role->grantPermission('access entity usage statistics')->save();
     $viewer = User::create(['name' => 'viewer', 'status' => 1, 'roles' => ['reader']]);
     $viewer->save();
