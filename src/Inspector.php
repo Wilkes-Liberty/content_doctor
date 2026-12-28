@@ -5,6 +5,7 @@ namespace Drupal\content_doctor;
 use Drupal\content_doctor\Plugin\RuleManager;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Entity\ContentEntityInterface;
+use Drupal\Core\Entity\EntityPublishedInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Entity\RevisionableStorageInterface;
 use Drupal\Core\Extension\ModuleHandlerInterface;
@@ -64,6 +65,11 @@ final class Inspector {
    */
   public function canReview(ContentEntityInterface $entity, bool $check_access = TRUE): bool {
     if ($check_access && !$entity->access('view')) {
+      return FALSE;
+    }
+    // Report and review stay on published translations. Inventory still
+    // inspects unpublished default revisions when entity grants are skipped.
+    if ($check_access && $entity instanceof EntityPublishedInterface && !$entity->isPublished()) {
       return FALSE;
     }
     $keys = ['id', 'revision', 'langcode'];

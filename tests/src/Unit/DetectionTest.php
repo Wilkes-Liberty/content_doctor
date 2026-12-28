@@ -4,6 +4,7 @@ namespace Drupal\Tests\content_doctor\Unit;
 
 use Drupal\content_doctor\Arcgis;
 use Drupal\content_doctor\Markup;
+use Drupal\content_doctor\Plugin\RuleInterface;
 use Drupal\Tests\UnitTestCase;
 
 /**
@@ -31,6 +32,9 @@ final class DetectionTest extends UnitTestCase {
     }
     $this->assertSame([], Markup::findings('<div data-align="left" class="center">Text</div>'));
     $this->assertTrue(Markup::hasCode('<applet code="example"></applet>'));
+    $this->assertTrue(Markup::hasCode('<object data="example.swf"></object>'));
+    $this->assertTrue(Markup::hasCode('<embed src="example.swf">'));
+    $this->assertSame(['deprecated'], Markup::findings('<marquee>News</marquee>'));
     // Descriptions are never followed as URLs.
     $this->assertSame([], Markup::findings('<img alt="Data: annual totals"><p title="JavaScript: a primer">Text</p>'));
     $this->assertSame([], Markup::findings('<table aria-label="Data: by state" summary="Data: 2024"></table>'));
@@ -54,7 +58,10 @@ final class DetectionTest extends UnitTestCase {
   public function testRemoteResources(): void {
     $this->assertSame([], Markup::findings('<a href="https://example.org/">Guide</a>'));
     $this->assertSame(['remote'], Markup::findings('<img alt="" src="//example.org/chart.png">'));
-    $this->assertContains('remote', Markup::findings('<link rel="stylesheet" href="https://example.org/site.css">'));
+    $stylesheet = Markup::findings('<link rel="stylesheet" href="https://example.org/site.css">');
+    $this->assertContains('remote', $stylesheet);
+    $this->assertContains('style', $stylesheet);
+    $this->assertEqualsCanonicalizing(['object', 'remote'], Markup::findings('<object data="//example.org/widget.swf"></object>'));
     $this->assertContains('frame_label', Markup::findings('<iframe title=" " src="/map"></iframe>'));
     $this->assertSame(['iframe'], Markup::findings('<iframe title="Park" src="/map"></iframe>'));
     $this->assertContains('scheme', Markup::findings('<img alt="" srcset="/a 1x, data:image/png,x 2x">'));
@@ -71,6 +78,21 @@ final class DetectionTest extends UnitTestCase {
     $this->assertFalse(Markup::matches($codes, 'alternative', 'high'));
     $this->assertFalse(Markup::matches($codes, '', 'low'));
     $this->assertTrue(Markup::matches(['custom'], '', 'medium'));
+    $this->assertSame('low', Markup::severity('deprecated'));
+    $this->assertSame('medium', Markup::severity('remote'));
+    $this->assertSame('medium', Markup::severity('rule_empty_link'));
+  }
+
+  /**
+   * Includes plugin matches without retaining or fetching field text.
+   */
+  public function testPluginFindings(): void {
+    $match = $this->createMock(RuleInterface::class);
+    $match->method('matches')->willReturn(TRUE);
+    $this->assertSame(['rule_empty_link'], Markup::findings('<p>Guide</p>', ['rule_empty_link' => $match]));
+    $skip = $this->createMock(RuleInterface::class);
+    $skip->method('matches')->willReturn(FALSE);
+    $this->assertSame([], Markup::findings('<p>Guide</p>', ['rule_empty_link' => $skip]));
   }
 
   /**

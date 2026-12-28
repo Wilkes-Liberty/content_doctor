@@ -122,6 +122,23 @@ final class GovernedReadTest extends KernelTestBase {
     $this->assertSame(1, $result['diagnostics']['other']);
     $this->assertArrayNotHasKey('rule_empty_link', $result['diagnostics']);
     $this->assertSame(2, $result['severity']['high']);
+    $published_revision = (int) $result['revision'];
+    $switcher = $this->container->get('account_switcher');
+    $switcher->switchTo(User::load(1));
+    $draft = Node::load($node->id());
+    $draft->setNewRevision(TRUE);
+    $draft->isDefaultRevision(FALSE);
+    $draft->setUnpublished();
+    $draft->set('field_note', '<p>clean draft</p>');
+    $draft->save();
+    $switcher->switchBack();
+    $tool = $this->tool($inputs);
+    $tool->execute();
+    $this->assertTrue($tool->getResultStatus(), (string) $tool->getResultMessage());
+    $published = $tool->getResult()->getContextValues();
+    $this->assertSame($published_revision, $published['revision']);
+    $this->assertSame(1, $published['diagnostics']['script']);
+    $this->assertStringNotContainsString('clean draft', json_encode($published, JSON_THROW_ON_ERROR));
     $this->assertFalse($this->tool(['language' => 'es'] + $inputs)->execute()->getResultStatus());
     $profiles = $this->container->get('entity_type.manager')->getStorage('mcp_policy_profile');
     $policy = $this->config('mcp_sentinel.mcp_policy_profile.default');
@@ -133,8 +150,8 @@ final class GovernedReadTest extends KernelTestBase {
     }
     $policy->set('redacted_fields', $original)->save();
     $profiles->resetCache();
-    $switcher = $this->container->get('account_switcher');
     $switcher->switchTo(User::load(1));
+    $node = Node::load($node->id());
     $node->setUnpublished()->save();
     $switcher->switchBack();
     $this->assertFalse($this->tool($inputs)->execute()->getResultStatus());
