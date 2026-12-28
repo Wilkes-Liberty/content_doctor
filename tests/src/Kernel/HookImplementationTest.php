@@ -69,8 +69,14 @@ final class HookImplementationTest extends KernelTestBase {
     $labels = $guidance->labels();
     $this->assertArrayHasKey('script', $labels);
     $this->assertArrayHasKey('rule_empty_link', $labels);
-    $this->assertSame($labels, content_doctor_guidance());
-    $this->assertSame($guidance->priorities(), content_doctor_priorities());
+    $this->assertSame(
+      $this->plainCatalog($labels),
+      $this->plainCatalog(content_doctor_guidance()),
+    );
+    $this->assertSame(
+      $this->plainCatalog($guidance->priorities()),
+      $this->plainCatalog(content_doctor_priorities()),
+    );
     $hooks = $this->container->get(ContentDoctorHooks::class);
     $this->assertInstanceOf(ContentDoctorHooks::class, $hooks);
     $route = $this->container->get('current_route_match');
@@ -119,6 +125,28 @@ final class HookImplementationTest extends KernelTestBase {
     $this->assertNotNull($store->get($key));
     $node->delete();
     $this->assertNull($store->get($key));
+  }
+
+  /**
+   * Converts guidance markup to strings for wrapper comparisons.
+   *
+   * @param array<string, mixed> $catalog
+   *   Labels, advice pairs or priority labels.
+   *
+   * @return array<string, mixed>
+   *   The same catalog with markup cast to strings.
+   */
+  private function plainCatalog(array $catalog): array {
+    $plain = [];
+    foreach ($catalog as $key => $value) {
+      if (is_array($value)) {
+        $plain[$key] = array_map(static fn($item) => (string) $item, $value);
+      }
+      else {
+        $plain[$key] = (string) $value;
+      }
+    }
+    return $plain;
   }
 
 }
