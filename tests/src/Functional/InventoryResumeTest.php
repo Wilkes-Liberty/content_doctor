@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\content_doctor\Functional;
 
+use Composer\InstalledVersions;
 use Drupal\content_doctor\Inspector;
 use Drupal\Tests\BrowserTestBase;
 use PHPUnit\Framework\Attributes\Group;
@@ -48,10 +49,11 @@ final class InventoryResumeTest extends BrowserTestBase {
     $this->assertCount(120, $full);
     $this->assertStringNotContainsString($secret, json_encode($full, JSON_THROW_ON_ERROR));
     $root = $this->root;
-    $drush = dirname($root) . '/vendor/bin/drush';
-    if (!is_file($drush)) {
+    if (!InstalledVersions::isInstalled('drush/drush')) {
       $this->markTestSkipped('Drush is not installed in this lab.');
     }
+    $drush = InstalledVersions::getInstallPath('drush/drush') . '/drush.php';
+    $this->assertFileExists($drush);
     $uri = getenv('SIMPLETEST_BASE_URL') ?: 'http://127.0.0.1:8888';
     $env = getenv() ?: [];
     $env['HTTP_USER_AGENT'] = drupal_generate_test_ua($this->databasePrefix);
@@ -99,7 +101,10 @@ final class InventoryResumeTest extends BrowserTestBase {
    *   TRUE to send SIGINT after the first resume message.
    */
   private function runScan(string $drush, string $root, string $uri, array $env, array $flags, bool $interrupt): array {
+    // The Drush proxy uses the first PHP on PATH, which can differ from
+    // the interpreter running this site's tests on a multi-version host.
     $command = array_merge([
+      PHP_BINARY,
       $drush,
       '--root=' . $root,
       '--uri=' . $uri,
