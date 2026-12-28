@@ -17,7 +17,7 @@ tips:
     label: 'Check the field and source'
     weight: 1
     selector: .content-doctor-findings
-    body: '<p>Follow the location to the original field. Shared content may affect multiple pages. Compare a proposed replacement with the original before saving a draft.</p>'
+    body: '<p>Follow the location to the original field. Shared content may affect multiple pages. Compare a proposed replacement with the original before saving a draft. Previewing, revising or cancelling leaves the node unchanged.</p>'
   review-again:
     id: review-again
     plugin: text

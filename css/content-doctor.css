@@ -2,6 +2,14 @@
   overflow-wrap: anywhere;
 }
 
+.content-doctor a:focus-visible,
+.content-doctor button:focus-visible,
+.content-doctor input:focus-visible,
+.content-doctor select:focus-visible {
+  outline: 2px solid #005ea2;
+  outline-offset: 2px;
+}
+
 .content-doctor table {
   width: 100%;
   table-layout: fixed;
@@ -33,5 +41,19 @@
   .content-doctor th,
   .content-doctor td {
     padding: 0.5rem;
+  }
+}
+
+@media (max-width: 20rem) {
+  .content-doctor-filters {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .content-doctor-filters .form-item,
+  .content-doctor-filters input,
+  .content-doctor-filters select {
+    width: 100%;
   }
 }

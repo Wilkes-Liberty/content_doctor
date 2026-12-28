@@ -13,6 +13,7 @@ use Drupal\content_doctor\Form\Report;
 use Drupal\content_doctor\Form\Review;
 use Drupal\content_doctor\Inspector;
 use Drupal\content_doctor\ReviewLog;
+use Drupal\Core\Database\Database;
 use Drupal\Core\Form\FormState;
 use Drupal\Core\KeyValueStore\KeyValueStoreExpirableInterface;
 use Drupal\field\Entity\FieldConfig;
@@ -733,6 +734,148 @@ final class EditorialTest extends KernelTestBase {
     $this->assertSame('open', $log->summary($node, $findings, $limited)['state']);
     $this->assertFalse($log->record((int) $node->id(), 'en', 'rescan', $assigned['token']));
     $this->assertCount(1, $store->get($key)['history']);
+  }
+
+  /**
+   * Stops cyclic references without rewriting shared blocks.
+   */
+  public function testCyclicNestedReferences(): void {
+    $this->enableModules(['block', 'block_content']);
+    $this->installEntitySchema('block_content');
+    BlockContentType::create(['id' => 'basic', 'label' => 'Basic'])->save();
+    foreach (['node' => 'article', 'block_content' => 'basic'] as $type => $bundle) {
+      $storage = FieldStorageConfig::create([
+        'field_name' => 'field_cycle',
+        'entity_type' => $type,
+        'type' => 'entity_reference',
+        'settings' => ['target_type' => 'block_content'],
+        'cardinality' => -1,
+      ]);
+      $storage->save();
+      FieldConfig::create(['field_storage' => $storage, 'bundle' => $bundle, 'label' => 'Cycle'])->save();
+    }
+    $text = FieldStorageConfig::create([
+      'field_name' => 'field_details',
+      'entity_type' => 'block_content',
+      'type' => 'text_long',
+    ]);
+    $text->save();
+    FieldConfig::create(['field_storage' => $text, 'bundle' => 'basic', 'label' => 'Details'])->save();
+    $first = BlockContent::create([
+      'type' => 'basic',
+      'info' => 'First',
+      'langcode' => 'en',
+      'status' => 1,
+      'field_details' => ['value' => '<img>', 'format' => 'legacy'],
+    ]);
+    $first->save();
+    $second = BlockContent::create([
+      'type' => 'basic',
+      'info' => 'Second',
+      'langcode' => 'en',
+      'status' => 1,
+      'field_cycle' => [$first],
+    ]);
+    $second->save();
+    $first->set('field_cycle', [$second])->save();
+    $node = $this->article();
+    $node->set('field_cycle', [$first, $first])->save();
+    $original = $first->get('field_details')->value;
+    $inspector = $this->container->get(Inspector::class);
+    $findings = $inspector->review($node, $limited);
+    $this->assertFalse($limited);
+    $nested = array_values(array_filter($findings, static fn(array $row): bool => ($row['entity_type'] ?? '') === 'block_content'));
+    $this->assertCount(1, $nested);
+    $this->assertSame(['alternative'], $nested[0]['codes']);
+    $this->assertSame($original, $this->container->get('entity_type.manager')->getStorage('block_content')->loadUnchanged($first->id())->get('field_details')->value);
+    $this->assertContains('script', $inspector->inspect($node)[0]['codes']);
+  }
+
+  /**
+   * Keeps site severity overrides when another finding is reconfigured.
+   */
+  public function testSeverityOverridesPersist(): void {
+    $settings = $this->config('content_doctor.settings');
+    $settings->set('severity', [
+      'script' => 'low',
+      'rule_empty_link' => 'high',
+    ])->save();
+    $inspector = $this->container->get(Inspector::class);
+    $this->assertSame('low', $inspector->priority('script'));
+    $this->assertSame('high', $inspector->priority('rule_empty_link'));
+    $this->assertSame('medium', $inspector->priority('iframe'));
+    $this->config('content_doctor.settings')->set('severity.iframe', 'high')->save();
+    $this->container->get('config.factory')->reset('content_doctor.settings');
+    $inspector = $this->container->get(Inspector::class);
+    $this->assertSame('low', $inspector->priority('script'));
+    $this->assertSame('high', $inspector->priority('rule_empty_link'));
+    $this->assertSame('high', $inspector->priority('iframe'));
+    $first = $this->config('content_doctor.settings')->get();
+    $this->config('content_doctor.settings')->setData($first)->save();
+    $this->assertSame($first, $this->config('content_doctor.settings')->get());
+    $this->assertSame('low', $this->container->get(Inspector::class)->priority('script'));
+  }
+
+  /**
+   * Bounds inventory queries and matches filtered report rows.
+   */
+  public function testInventoryBudgetAndReportTotals(): void {
+    $first = $this->article();
+    for ($index = 0; $index < 12; $index++) {
+      $copy = $this->article();
+      $copy->set('title', 'River ' . $index)->save();
+    }
+    $inspector = $this->container->get(Inspector::class);
+    Database::startLog('content_doctor_inventory');
+    $rows = iterator_to_array($inspector->inventory(['node']), FALSE);
+    $queries = Database::getLog('content_doctor_inventory');
+    $this->assertLessThan(40, count($queries));
+    $this->assertCount(26, $rows);
+    $this->assertCount(13, array_unique(array_column($rows, 'id')));
+    $this->assertEqualsCanonicalizing(['en', 'fr'], array_unique(array_column($rows, 'language')));
+    $this->assertStringNotContainsString('private_marker', json_encode($rows, JSON_THROW_ON_ERROR));
+    $request = $this->container->get('request_stack')->getCurrentRequest();
+    $request->query->replace(['rule' => 'script', 'severity' => 'high']);
+    $report = Report::create($this->container)->buildForm([], new FormState());
+    $matches = count($report['results']['#rows']);
+    $this->assertSame(13, $matches);
+    $this->assertStringContainsString('Matching items: 13', html_entity_decode(strip_tags((string) $report['summary']['#markup'])));
+    $this->assertStringContainsString('<script>private_marker</script>', $first->get('field_article')->value);
+  }
+
+  /**
+   * Leaves guided replacement closed without an approved catalog.
+   */
+  public function testReplacementRequiresApprovedCatalog(): void {
+    $node = $this->article();
+    $converter = $this->container->get(Conversion::class);
+    $this->assertNull($converter->plan($node));
+    $id = str_repeat('a', 32);
+    $source = 'https://www.arcgis.com/apps/mapviewer/index.html?webmap=' . $id;
+    $html = '<iframe title="River" src="' . $source . '"></iframe>';
+    $node->set('field_article', ['value' => $html, 'format' => 'legacy'])->save();
+    $this->assertNull($converter->plan($node));
+    $digest = str_repeat('0', 64);
+    $this->assertFalse($converter->save((int) $node->id(), $digest, 'River map'));
+    $this->assertFalse($converter->save((int) $node->id(), $digest, '<b>River</b>'));
+    $storage = $this->container->get('entity_type.manager')->getStorage('node');
+    $this->assertEquals($node->getRevisionId(), $storage->getLatestRevisionId($node->id()));
+  }
+
+  /**
+   * Skips unpublished translations on review while inventory still lists them.
+   */
+  public function testUnpublishedTranslationsStayOffReport(): void {
+    $node = $this->article();
+    $inspector = $this->container->get(Inspector::class);
+    $french = $node->getTranslation('fr');
+    $this->assertNotEmpty($inspector->inspect($french));
+    $french->setUnpublished();
+    $this->assertFalse($french->isPublished());
+    $this->assertSame([], $inspector->inspect($french));
+    $inventory = iterator_to_array($inspector->inventory(['node']), FALSE);
+    $this->assertContains('fr', array_column($inventory, 'language'));
+    $this->assertStringNotContainsString('private_marker', json_encode($inventory, JSON_THROW_ON_ERROR));
   }
 
 }

@@ -16,9 +16,11 @@ access and verification. The instructions below also work without Help.
 1. Enable Content Doctor and grant **Review Content Doctor findings** to
    trusted reviewers. No roles receive permissions during installation.
 2. Open **Content → Content Doctor**. Each page scans up to 25 accessible
-   nodes and their viewable translations. Narrow the title search or enter
-   a default node revision ID. The report excludes historical and pending
-   revisions. Use a finding or priority filter to narrow each page further.
+   nodes and their published translations. Narrow the title search or enter
+   a default node revision ID. The report excludes unpublished translations
+   even when the reviewer can view unpublished content. Historical revisions
+   and pending drafts stay off the report. Use a finding or priority filter
+   to narrow each page further.
    If you select both filters, the same finding must match both.
 3. Results group findings by priority for each node revision. When several
    translations match, choose a review link in **Languages**. With one
@@ -83,8 +85,10 @@ outdated markup. Always inspect the context before assigning work.
 The report inspects stored formatted text, summaries and long plain text.
 It checks scripts, event attributes, embedded resources, styling, processing
 instructions, outdated elements and attributes, insecure URLs and missing
-image alternatives. Some intentional markup also triggers findings. An empty report does not certify safety or
-accessibility. Use Drupal's text formats and output escaping independently.
+image alternatives. Some intentional markup also triggers findings. An empty report does not certify safety,
+accessibility or Content Security Policy compliance. Automated findings
+flag stored markup for review. They do not execute, fetch or render the
+original fragment. Use Drupal's text formats and output escaping independently.
 
 ## Record a review
 

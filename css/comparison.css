@@ -36,3 +36,9 @@
     top: calc(var(--drupal-displace-offset-top, 0px) + 1rem);
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .content-doctor-comparison > div:first-child {
+    position: static;
+  }
+}

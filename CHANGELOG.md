@@ -1,5 +1,19 @@
 # Content Doctor changes
 
+## 1.0.0-beta1
+
+Reports and reviews stay on published translations, including when a
+reviewer can view unpublished content. Operator inventory still includes
+unpublished default revisions. Help, the optional review tour and the
+report styles cover cancellation, keyboard focus, reduced motion and
+narrow viewports. Site priority overrides survive later configuration
+changes.
+
+Rebuild Drupal caches after updating. No new permissions or configuration
+are required. See the
+[Drupal.org work items](https://git.drupalcode.org/project/content_doctor/-/work_items)
+for remaining live connector, packaging pipeline and accessibility checks.
+
 ## 1.0.0-alpha3
 
 When several translations match your filters, choose the one you want to

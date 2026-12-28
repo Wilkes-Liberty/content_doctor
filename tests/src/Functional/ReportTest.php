@@ -8,6 +8,7 @@ use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\language\Entity\ConfigurableLanguage;
 use Drupal\Tests\BrowserTestBase;
+use Drupal\user\Entity\Role;
 
 /**
  * Verifies report access and inspection of stored values without rendering.
@@ -183,6 +184,116 @@ final class ReportTest extends BrowserTestBase {
     $this->clickLink('Back to Content Doctor');
     $assert->linkExists('Review Route 0');
     $this->assertNull(Markup::extract('<iframe srcdoc="a"></iframe>'));
+  }
+
+  /**
+   * Keeps unpublished translations off the report even with view unpublished.
+   */
+  public function testUnpublishedTranslationsStayHidden(): void {
+    $this->container->get('module_installer')->install(['language']);
+    ConfigurableLanguage::createFromLangcode('fr')->save();
+    $this->drupalPlaceBlock('system_main_block');
+    $this->drupalCreateContentType(['type' => 'article']);
+    $storage = FieldStorageConfig::create([
+      'field_name' => 'field_copy',
+      'entity_type' => 'node',
+      'type' => 'text_long',
+      'translatable' => TRUE,
+    ]);
+    $storage->save();
+    FieldConfig::create([
+      'field_storage' => $storage,
+      'bundle' => 'article',
+      'label' => 'Copy',
+      'translatable' => TRUE,
+    ])->save();
+    $reviewer = $this->drupalCreateUser([
+      'access content',
+      'review content doctor findings',
+      'view own unpublished content',
+    ]);
+    $values = [
+      'uid' => $reviewer->id(),
+      'status' => 1,
+      'field_copy' => ['value' => '<script>private_marker</script>'],
+    ];
+    $node = $this->drupalCreateNode(['type' => 'article', 'langcode' => 'en', 'title' => 'River'] + $values);
+    $node->addTranslation('fr', ['title' => 'Fleuve', 'status' => 0] + $values);
+    $node->save();
+    $this->drupalCreateNode([
+      'type' => 'article',
+      'title' => 'Draft only',
+      'status' => 0,
+      'uid' => $reviewer->id(),
+      'field_copy' => ['value' => '<script>private_marker</script>'],
+    ]);
+    $this->drupalLogin($reviewer);
+    $path = 'admin/content/content-doctor';
+    $this->drupalGet($path);
+    $assert = $this->assertSession();
+    $assert->statusCodeEquals(200);
+    $assert->linkExists('Review River');
+    $assert->pageTextNotContains('Fleuve');
+    $assert->pageTextNotContains('Draft only');
+    $assert->responseNotContains('private_marker');
+    $this->drupalGet($path . '/' . $node->id(), ['query' => ['translation' => 'fr']]);
+    $assert->pageTextContains('unavailable');
+    $assert->buttonNotExists('Save unpublished draft');
+    $inspector = $this->container->get(Inspector::class);
+    $this->assertSame([], $inspector->inspect($node->getTranslation('fr')));
+    $inventory = iterator_to_array($inspector->inventory(['node']), FALSE);
+    $this->assertContains((int) $node->id(), array_map('intval', array_column($inventory, 'id')));
+    $this->assertContains('fr', array_column($inventory, 'language'));
+    $this->assertStringNotContainsString('private_marker', json_encode($inventory, JSON_THROW_ON_ERROR));
+  }
+
+  /**
+   * Rechecks access without a cache rebuild and keeps Help from saving content.
+   */
+  public function testHelpAndPermissionChange(): void {
+    $this->container->get('module_installer')->install(['help']);
+    $this->drupalPlaceBlock('system_main_block');
+    $this->drupalCreateContentType(['type' => 'article']);
+    $node = $this->drupalCreateNode([
+      'type' => 'article',
+      'title' => 'Trail map',
+      'status' => 1,
+      'body' => ['value' => '<img>'],
+    ]);
+    $revision = $node->getRevisionId();
+    $reviewer = $this->drupalCreateUser([
+      'access content',
+      'review content doctor findings',
+      'access help pages',
+    ]);
+    $other = $this->drupalCreateUser(['access content']);
+    $this->drupalLogin($reviewer);
+    $path = 'admin/content/content-doctor';
+    $this->drupalGet($path);
+    $assert = $this->assertSession();
+    $assert->statusCodeEquals(200);
+    $assert->linkExists('Review Trail map');
+    $this->drupalGet('admin/help/topic/content_doctor.setup');
+    $assert->statusCodeEquals(200);
+    $assert->pageTextContains('Running diagnostics leaves your content unchanged');
+    $assert->pageTextContains('never saves a correction');
+    $assert->pageTextContains('Approval never publishes');
+    $this->drupalGet($path . '/' . $node->id());
+    $assert->buttonNotExists('Save unpublished draft');
+    $this->drupalLogout();
+    $this->drupalLogin($other);
+    $this->drupalGet($path);
+    $assert->statusCodeEquals(403);
+    $this->drupalLogout();
+    $this->drupalLogin($reviewer);
+    $roles = $reviewer->getRoles(TRUE);
+    $role = Role::load(reset($roles));
+    $role->revokePermission('review content doctor findings')->save();
+    $this->drupalGet($path);
+    $assert->statusCodeEquals(403);
+    $this->drupalGet($path . '/' . $node->id());
+    $assert->statusCodeEquals(403);
+    $this->assertEquals($revision, $this->container->get('entity_type.manager')->getStorage('node')->loadUnchanged($node->id())->getRevisionId());
   }
 
 }
