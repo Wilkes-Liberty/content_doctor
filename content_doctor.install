@@ -10,4 +10,5 @@
  */
 function content_doctor_uninstall(): void {
   \Drupal::service('keyvalue.expirable')->get('content_doctor.reviews')->deleteAll();
+  \Drupal::keyValue('content_doctor.reviewed')->deleteAll();
 }

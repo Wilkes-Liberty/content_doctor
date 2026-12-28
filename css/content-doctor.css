@@ -21,6 +21,10 @@
   overflow-wrap: anywhere;
 }
 
+.content-doctor-expired-history {
+  margin-block: 0.75rem;
+}
+
 .content-doctor nav {
   display: flex;
   flex-wrap: wrap;

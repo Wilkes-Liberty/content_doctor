@@ -3,6 +3,8 @@
 namespace Drupal\content_doctor\Form;
 
 use Drupal\content_doctor\Inspector;
+use Drupal\content_doctor\ReviewLog;
+use Drupal\content_doctor\ReviewTrail;
 use Drupal\Core\Entity\EntityFieldManagerInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Form\FormBase;
@@ -24,6 +26,8 @@ final class Report extends FormBase {
     protected EntityTypeManagerInterface $manager,
     protected PagerManagerInterface $pagers,
     protected EntityFieldManagerInterface $fields,
+    protected ReviewLog $reviews,
+    protected ReviewTrail $trail,
   ) {}
 
   /**
@@ -35,6 +39,8 @@ final class Report extends FormBase {
       $container->get('entity_type.manager'),
       $container->get('pager.manager'),
       $container->get('entity_field.manager'),
+      $container->get(ReviewLog::class),
+      $container->get(ReviewTrail::class),
     );
   }
 
@@ -189,11 +195,27 @@ final class Report extends FormBase {
         $languages = $single
           ? ['#plain_text' => array_key_first($matches)]
           : ['#theme' => 'item_list', '#items' => $links];
+        $findings = ['#theme' => 'item_list', '#items' => $groups];
+        $notices = [];
+        foreach ($matches as $translation) {
+          $notice = $this->trail->notice(
+            $translation,
+            $this->reviews->history($translation),
+            $this->reviews->wasRecorded($translation),
+          );
+          if ($notice) {
+            $notices[] = $notice;
+          }
+        }
+        $cell = $notices ? [
+          'findings' => $findings,
+          'history' => $notices,
+        ] : $findings;
         $rows[] = [
           ['data' => $single ? $links[0] : ['#plain_text' => $first->label()]],
           ['data' => $languages],
           $first->getRevisionId(),
-          ['data' => ['#theme' => 'item_list', '#items' => $groups]],
+          ['data' => $cell],
         ];
       }
     }

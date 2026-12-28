@@ -39,7 +39,11 @@ are omitted. The integration excludes titles, field values, diagnostic
 details, review stamps and assignment history. [Audit Chain](https://www.drupal.org/project/audit_chain) records its own
 timestamp, user ID and available request information including IP address
 and user agent. Its retention policy is independent of the expiring review
-history.
+history. After that local history expires, the review page and matching
+report row link to **Reports → Audit Chain** for accounts that may view
+those reports. Accounts without that permission still see that the record
+is kept in Audit Chain, without a link. Opening those pages does not write
+another row.
 
 ## Failure handling and removal
 
