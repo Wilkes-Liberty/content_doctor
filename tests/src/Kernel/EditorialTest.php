@@ -332,10 +332,31 @@ final class EditorialTest extends KernelTestBase {
     $request->query->set('severity', 'low');
     $report = Report::create($this->container);
     $this->assertEmpty($report->buildForm([], new FormState())['results']['#rows']);
-    $request->query->set('severity', 'high');
+    $filters = [
+      'severity' => 'high',
+      'rule' => 'script',
+      'title' => 'River',
+      'revision' => (string) $node->getRevisionId(),
+      'page' => '0',
+    ];
+    $request->query->replace($filters + ['translation' => 'es', 'destination' => '/other']);
     $results = $report->buildForm([], new FormState())['results']['#rows'];
     $this->assertCount(1, $results);
-    $this->assertStringContainsString('fr', $results[0][1]['data']['#plain_text']);
+    $languages = $results[0][1]['data'];
+    $this->assertArrayHasKey('#items', $languages);
+    $this->assertCount(2, $languages['#items']);
+    $links = [];
+    foreach ($languages['#items'] as $item) {
+      $url = $item['#url'];
+      $this->assertSame('content_doctor.review', $url->getRouteName());
+      $this->assertSame($node->id(), $url->getRouteParameters()['candidate']);
+      $query = $url->getOption('query');
+      $langcode = $query['translation'];
+      $this->assertEquals($filters + ['translation' => $langcode], $query);
+      $links[$langcode] = (string) $item['#title'];
+    }
+    $this->assertSame('Review River (English)', $links['en']);
+    $this->assertSame('Review Fleuve (French)', $links['fr']);
     $request->query->set('translation', 'fr');
     $review = Review::create($this->container);
     $form = $review->buildForm([], new FormState(), $node);

@@ -1,5 +1,11 @@
 # Content Doctor changes
 
+## 1.0.0-alpha3
+
+Filtered results now link directly to each matching translation the reviewer can access. Opening a translation preserves the report filters.
+
+Rebuild Drupal caches after updating. The update requires no new permissions or configuration. See [issue #1](https://git.drupalcode.org/project/content_doctor/-/work_items/1) for the remaining work.
+
 ## 1.0.0-alpha2
 
 Filter diagnostics by severity, category and revision. Review assignments and rescans per translation. Extend checks with rule plugins. Field Guard restrictions apply to protected fields. Optional Entity Usage results are checked against accessible, current references.
