@@ -86,4 +86,4 @@ revision isolation, alias preservation and duplicate prevention.
 - [Jeremy Michael Cerda](https://www.drupal.org/u/jmcerda)
 - [Wilkes & Liberty, LLC](https://wilkesliberty.com)
 
-GPL-2.0-or-later. [Issue queue](https://www.drupal.org/project/issues/content_doctor).
+GPL-2.0-or-later. [Issue queue](https://git.drupalcode.org/project/content_doctor/-/work_items).
