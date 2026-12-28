@@ -1,7 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Drupal\content_doctor;
 
+use Drupal\Component\Uuid\Php;
 use Drupal\layout_builder\Entity\LayoutBuilderEntityViewDisplay;
 use Drupal\layout_builder\Section;
 use Drupal\layout_builder\SectionComponent;
@@ -63,7 +66,7 @@ final class Layout {
       throw new \DomainException('The source field is missing from the layout. Place the block manually.');
     }
     [$section, $after] = $position;
-    $block = new SectionComponent(\Drupal::service('uuid')->generate(), $after->getRegion(), $configuration);
+    $block = new SectionComponent((new Php())->generate(), $after->getRegion(), $configuration);
     $section->insertAfterComponent($after->getUuid(), $block);
   }
 

@@ -1,7 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Drupal\content_doctor\Drush\Commands;
 
+use Drupal\content_doctor\Guidance;
 use Drupal\content_doctor\Inspector;
 use Drush\Attributes as CLI;
 use Drush\Commands\AutowireTrait;
@@ -17,7 +20,10 @@ final class ContentDoctorCommands extends DrushCommands {
   /**
    * Constructs the command.
    */
-  public function __construct(private readonly Inspector $inspector) {
+  public function __construct(
+    private readonly Inspector $inspector,
+    private readonly Guidance $guidance,
+  ) {
     parent::__construct();
   }
 
@@ -50,8 +56,9 @@ final class ContentDoctorCommands extends DrushCommands {
       throw new \InvalidArgumentException('Choose node, block_content, paragraph or media for --type.');
     }
     $code = $options['code'];
-    if ($code !== NULL && !isset(content_doctor_guidance()[$code])) {
-      throw new \InvalidArgumentException('Unknown finding code. Use one of: ' . implode(', ', array_keys(content_doctor_guidance())) . '.');
+    $labels = $this->guidance->labels();
+    if ($code !== NULL && !isset($labels[$code])) {
+      throw new \InvalidArgumentException('Unknown finding code. Use one of: ' . implode(', ', array_keys($labels)) . '.');
     }
     $severity = $options['severity'] ?? NULL;
     if ($severity !== NULL && !in_array($severity, ['high', 'medium', 'low'], TRUE)) {

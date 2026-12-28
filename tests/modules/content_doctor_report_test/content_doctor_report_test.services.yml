@@ -1,0 +1,3 @@
+services:
+  Drupal\content_doctor_report_test\Hook\ReportTestHooks:
+    arguments: ['@state']

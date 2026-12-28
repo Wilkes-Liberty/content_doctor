@@ -1,9 +1,12 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Drupal\content_doctor\Form;
 
 use Drupal\content_doctor\Comparison;
 use Drupal\content_doctor\Conversion;
+use Drupal\content_doctor\Guidance;
 use Drupal\content_doctor\Inspector;
 use Drupal\content_doctor\ReviewLog;
 use Drupal\Core\Access\AccessResult;
@@ -32,6 +35,7 @@ final class Review extends FormBase {
     protected Conversion $conversion,
     protected ReviewLog $reviews,
     protected DateFormatterInterface $dates,
+    protected Guidance $guidance,
   ) {}
 
   /**
@@ -43,6 +47,7 @@ final class Review extends FormBase {
       $container->get(Conversion::class),
       $container->get(ReviewLog::class),
       $container->get('date.formatter'),
+      $container->get(Guidance::class),
     );
   }
 
@@ -108,8 +113,8 @@ final class Review extends FormBase {
         '#items' => $items,
       ];
     }
-    $rules = content_doctor_guidance();
-    $priorities = content_doctor_priorities();
+    $rules = $this->guidance->labels();
+    $priorities = $this->guidance->priorities();
     $groups = [];
     $hosts = [];
     $findings = $this->inspector->review($candidate, $limited, $hosts);

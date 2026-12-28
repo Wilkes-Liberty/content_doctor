@@ -2,88 +2,52 @@
 
 /**
  * @file
- * Module hooks, diagnostic codes and recommended editorial actions.
+ * Legacy procedural wrappers for Drupal 10.3 hook discovery.
  */
 
-use Drupal\content_doctor\Plugin\RuleManager;
-use Drupal\content_doctor\ReviewLog;
+use Drupal\content_doctor\Guidance;
+use Drupal\content_doctor\Hook\ContentDoctorHooks;
+use Drupal\Core\Hook\Attribute\ExtensionFileIsConverted;
+use Drupal\Core\Hook\Attribute\LegacyHook;
 use Drupal\Core\Routing\RouteMatchInterface;
-use Drupal\Core\Url;
 use Drupal\node\NodeInterface;
 
 /**
  * Implements hook_help().
  */
+#[LegacyHook]
 function content_doctor_help($route_name, RouteMatchInterface $route_match) {
-  switch ($route_name) {
-    case 'help.page.content_doctor':
-      $output = '<p>' . t('Content Doctor inspects stored markup for embedded code and recommended repairs. Running diagnostics never saves or publishes content.') . '</p>';
-      $provider = \Drupal::service('router.route_provider');
-      if ($provider->getRoutesByNames(['help.help_topic'])) {
-        $output .= '<p>' . t('See the <a href=":url">Reviewing stored content safely</a> help topic for setup, access and verification.', [
-          ':url' => Url::fromRoute('help.help_topic', ['id' => 'content_doctor.setup'])->toString(),
-        ]) . '</p>';
-      }
-      else {
-        $output .= '<p>' . t('Open Content Doctor under Content to scan published translations. Review a finding before making changes.') . '</p>';
-      }
-      return $output;
-  }
+  return \Drupal::service(ContentDoctorHooks::class)->help($route_name, $route_match);
 }
 
 /**
  * Provides translatable labels and advice for the findings table.
  */
+#[ExtensionFileIsConverted]
 function content_doctor_guidance(): array {
-  $rules = [
-    'script' => [t('Script'), t('Move the behavior to a reviewed library.')],
-    'processing' => [t('Processing instruction'), t('Review server-side instructions with a developer.')],
-    'event' => [t('Event handler'), t('Move interaction handlers to a library.')],
-    'scheme' => [t('Active or inline URL'), t('Check the destination and replace it with an approved URL.')],
-    'srcdoc' => [t('Inline document'), t('Review the embedded document separately.')],
-    'iframe' => [t('Embedded frame'), t('Check the provider and the accessible alternative.')],
-    'frame_label' => [
-      t('Unnamed frame'),
-      t('Provide a short descriptive frame title and a usable alternative outside the viewer.'),
-    ],
-    'remote' => [
-      t('Remote resource'),
-      t('Check the provider, consent and applicable Content Security Policy directive before loading this resource. Avoid broad allowlists.'),
-    ],
-    'object' => [t('Embedded object'), t('Use a supported media type or link.')],
-    'embed' => [t('Embedded resource'), t('Use a supported media type or link.')],
-    'base' => [t('Base URL'), t('Check how this changes relative destinations.')],
-    'style' => [t('Styles'), t('Move presentation rules to the theme.')],
-    'deprecated' => [t('Outdated markup'), t('Replace retired tags and attributes with current HTML and theme styles.')],
-    'http' => [t('Insecure URL'), t('Verify that an HTTPS destination is available.')],
-    'alternative' => [t('Missing image alternative'), t('Describe the image or mark it as decorative.')],
-  ];
-  foreach (\Drupal::service(RuleManager::class)->getDefinitions() as $id => $definition) {
-    $rules['rule_' . $id] = [$definition['label'], $definition['advice']];
-  }
-  \Drupal::moduleHandler()->alter('content_doctor_guidance', $rules);
-  return $rules;
+  return \Drupal::service(Guidance::class)->labels();
 }
 
 /**
  * Lists review priorities in presentation order.
  */
+#[ExtensionFileIsConverted]
 function content_doctor_priorities(): array {
-  return ['high' => t('High'), 'medium' => t('Medium'), 'low' => t('Low')];
+  return \Drupal::service(Guidance::class)->priorities();
 }
 
 /**
  * Implements hook_ENTITY_TYPE_delete() for nodes.
  */
+#[LegacyHook]
 function content_doctor_node_delete(NodeInterface $node): void {
-  foreach (array_keys($node->getTranslationLanguages()) as $language) {
-    content_doctor_node_translation_delete($node->getTranslation($language));
-  }
+  \Drupal::service(ContentDoctorHooks::class)->nodeDelete($node);
 }
 
 /**
  * Implements hook_ENTITY_TYPE_translation_delete() for nodes.
  */
+#[LegacyHook]
 function content_doctor_node_translation_delete(NodeInterface $translation): void {
-  \Drupal::service(ReviewLog::class)->forget($translation);
+  \Drupal::service(ContentDoctorHooks::class)->nodeTranslationDelete($translation);
 }

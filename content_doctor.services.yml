@@ -9,3 +9,7 @@ services:
     arguments: ['@entity_type.manager', '@current_user', '@?visualizations.catalog', '@Drupal\content_doctor\DraftWriter', '@config.factory', '@module_handler', '@Drupal\content_doctor\Inspector']
   Drupal\content_doctor\ReviewLog:
     arguments: ['@Drupal\content_doctor\Inspector', '@entity_type.manager', '@current_user', '@keyvalue.expirable', '@lock', '@datetime.time', '@module_handler']
+  Drupal\content_doctor\Guidance:
+    arguments: ['@Drupal\content_doctor\Plugin\RuleManager', '@module_handler', '@string_translation']
+  Drupal\content_doctor\Hook\ContentDoctorHooks:
+    arguments: ['@Drupal\content_doctor\ReviewLog', '@router.route_provider', '@string_translation']
