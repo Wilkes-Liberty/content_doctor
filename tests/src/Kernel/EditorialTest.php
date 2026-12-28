@@ -694,6 +694,9 @@ final class EditorialTest extends KernelTestBase {
       $this->assertTrue($tour->get('status'));
       $this->assertSame('content_doctor.' . $page, $tour->get('routes.0.route_name'));
       $this->assertCount(2, $tour->get('tips'));
+      foreach ($tour->get('tips') as $id => $tip) {
+        $this->assertNotEmpty($tip['selector'] ?? NULL, "Tour tip $id has a selector.");
+      }
     }
   }
 

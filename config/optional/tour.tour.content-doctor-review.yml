@@ -23,4 +23,5 @@ tips:
     plugin: text
     label: 'Record a second review'
     weight: 2
+    selector: .content-doctor-review-again
     body: '<p>With review permissions, assign this translation to yourself and record a scan. A different reviewer can approve the findings. Use the normal editorial process for publication, then scan again.</p>'

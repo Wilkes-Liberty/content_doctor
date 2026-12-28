@@ -349,6 +349,9 @@ final class ReportTest extends BrowserTestBase {
     $assert = $this->assertSession();
     $assert->statusCodeEquals(200);
     $assert->linkExists('Review Trail map');
+    $this->drupalGet('admin/help/content_doctor');
+    $assert->statusCodeEquals(200);
+    $assert->linkExists('Reviewing stored content safely');
     $this->drupalGet('admin/help/topic/content_doctor.setup');
     $assert->statusCodeEquals(200);
     $assert->pageTextContains('Running diagnostics leaves your content unchanged');
