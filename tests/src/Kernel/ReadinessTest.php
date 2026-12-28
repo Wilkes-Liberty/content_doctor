@@ -78,6 +78,8 @@ final class ReadinessTest extends KernelTestBase {
       'field_copy' => ['value' => '<script>private_marker</script>'],
     ]);
     $node->save();
+    $storage = $this->container->get('entity_type.manager')->getStorage('node');
+    $node = $storage->loadUnchanged($node->id());
     $this->assertInstanceOf(NodeInterface::class, $node);
     $this->config('content_doctor.settings')->set('severity', [
       'script' => 'low',
