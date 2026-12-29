@@ -1,5 +1,24 @@
 # Content Doctor changes
 
+## 1.0.0-beta2
+
+Released 2026-12-29.
+
+The module help page, the Content Doctor tab under Content and the review
+tour work again. The `content-doctor:scan` command is also available through
+Drupal core's command line (`vendor/bin/dr`), so a scan does not need Drush.
+
+After the 90-day local review history expires, the review page and the
+report row link to the Audit Chain approval when that optional integration
+recorded it.
+
+Help and node deletion hooks now live in a hook class. Drupal 10.3 still
+finds them through the procedural wrappers. Validation choices are named as
+Drupal 11.4 expects.
+
+Rebuild Drupal caches after updating. There are no database updates, new
+permissions or configuration changes.
+
 ## 1.0.0-beta1
 
 After the 90-day local review history expires, the review page and matching
