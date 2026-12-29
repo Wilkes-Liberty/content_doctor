@@ -84,9 +84,11 @@ phpstan:
         scan_library consolidation/annotated-command 9ac9ff187bb9d448b823e05dd1769702ef894bfc
         scan_library consolidation/robo 2a2327b8dc6c893b76a6fc1cfe51cb785a38b7e2
       fi
-      # The optional audit observer uses the Drupal 11 hook attribute.
+      # Object-oriented hooks use Drupal 11 attributes. Stub them on Drupal 10.
       if test ! -f "$CI_PROJECT_DIR/$_WEB_ROOT/core/lib/Drupal/Core/Hook/Attribute/Hook.php"; then
         mkdir "$types/hooks"
-        curl -fsSL --retry 3 https://raw.githubusercontent.com/drupal/core/7891edaba1dc6b377d172854002d51ea2d3476e7/lib/Drupal/Core/Hook/Attribute/Hook.php -o "$types/hooks/Hook.php"
+        for attribute in Hook LegacyHook ExtensionFileIsConverted; do
+          curl -fsSL --retry 3 "https://raw.githubusercontent.com/drupal/core/11.5.1/lib/Drupal/Core/Hook/Attribute/${attribute}.php" -o "$types/hooks/${attribute}.php"
+        done
         printf '    - %s/hooks\n' "$types" >> phpstan.neon
       fi

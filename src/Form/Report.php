@@ -1,7 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Drupal\content_doctor\Form;
 
+use Drupal\content_doctor\Guidance;
 use Drupal\content_doctor\Inspector;
 use Drupal\content_doctor\ReviewLog;
 use Drupal\content_doctor\ReviewTrail;
@@ -26,6 +29,7 @@ final class Report extends FormBase {
     protected EntityTypeManagerInterface $manager,
     protected PagerManagerInterface $pagers,
     protected EntityFieldManagerInterface $fields,
+    protected Guidance $guidance,
     protected ReviewLog $reviews,
     protected ReviewTrail $trail,
   ) {}
@@ -39,6 +43,7 @@ final class Report extends FormBase {
       $container->get('entity_type.manager'),
       $container->get('pager.manager'),
       $container->get('entity_field.manager'),
+      $container->get(Guidance::class),
       $container->get(ReviewLog::class),
       $container->get(ReviewTrail::class),
     );
@@ -65,8 +70,8 @@ final class Report extends FormBase {
     $rule = $params->get('rule', '');
     $severity = $params->get('severity', '');
     $revision = $can_revision ? $params->get('revision', '') : '';
-    $priorities = content_doctor_priorities();
-    $rules = content_doctor_guidance();
+    $priorities = $this->guidance->priorities();
+    $rules = $this->guidance->labels();
     $form['#cache']['max-age'] = 0;
     $form['#attached']['library'][] = 'content_doctor/review';
     $form['#attributes']['class'][] = 'content-doctor';

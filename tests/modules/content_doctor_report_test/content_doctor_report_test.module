@@ -2,17 +2,18 @@
 
 /**
  * @file
- * Registers approved report fixtures without contacting an external provider.
+ * Legacy procedural wrappers for Drupal 10.3 hook discovery.
  */
+
+use Drupal\content_doctor_report_test\Hook\ReportTestHooks;
+use Drupal\Core\Hook\Attribute\ExtensionFileIsConverted;
+use Drupal\Core\Hook\Attribute\LegacyHook;
 
 /**
  * Implements hook_visualizations_info().
  */
+#[LegacyHook]
+#[ExtensionFileIsConverted]
 function content_doctor_report_test_visualizations_info(): array {
-  return [
-    'summary_report' => [
-      'block' => 'system_powered_by_block',
-      'items' => \Drupal::state()->get('content_doctor_report_test.items', []),
-    ],
-  ];
+  return \Drupal::service(ReportTestHooks::class)->visualizationsInfo();
 }
