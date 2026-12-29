@@ -210,7 +210,9 @@ final class Review extends FormBase {
     $plan = $this->conversion->plan($candidate);
     if (!$plan) {
       if ($rows) {
-        $form['manual'] = ['#markup' => $this->t('<p>Manual review required. Guided conversion needs an exact match to one approved visualization, an empty Visualization field and permission to create a moderated draft.</p>')];
+        $form['manual'] = ['#markup' => $this->t('<p>@review required. Guided conversion needs an exact match to one approved visualization, an empty Visualization field and permission to create a moderated draft.</p>', [
+          '@review' => $this->t('Manual review'),
+        ])];
       }
       return $form;
     }

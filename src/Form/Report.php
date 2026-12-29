@@ -100,7 +100,9 @@ final class Report extends FormBase {
     $form['filters']['rule'] = [
       '#type' => 'select',
       '#title' => $this->t('Finding'),
-      '#description' => $this->t('Filter the current page of results by issue. Check the next page for more matches. Diagnostics leave your content unchanged.'),
+      '#description' => $this->t('Filter the current page of results by issue. Check the next page for more matches. @diagnostics leave your content unchanged.', [
+        '@diagnostics' => $this->t('Diagnostics'),
+      ]),
       '#options' => array_map(static fn($entry) => $entry[0], $rules),
       '#empty_option' => $this->t('All findings'),
       '#default_value' => $rule,

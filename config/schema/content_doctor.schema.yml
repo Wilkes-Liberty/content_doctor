@@ -10,6 +10,7 @@ content_doctor.settings:
         label: 'Priority'
         constraints:
           Choice:
-            - high
-            - medium
-            - low
+            choices:
+              - high
+              - medium
+              - low
