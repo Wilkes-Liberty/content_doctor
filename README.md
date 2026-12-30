@@ -11,6 +11,26 @@ With core Help enabled, open **Help → Reviewing stored content safely**
 (`/admin/help/topic/content_doctor.setup`). The walkthrough explains setup,
 access and verification. The instructions below also work without Help.
 
+## Set review priorities
+
+Grant **Manage Content Doctor priorities** only to people who set review
+policy. This permission is separate from viewing findings, assigning a
+review, preparing a draft or approving a scan.
+
+Go to **Configuration → Content authoring → Content Doctor priorities**
+(`/admin/config/content/content-doctor`) or use **Configure** on the
+**Extend** page. To prioritize missing image alternatives, for example,
+select **High** on the **Missing image alternative** row and save.
+**Default** shows the original priority for each finding and removes its
+saved override. The same choices apply to installed diagnostic rules.
+Changing a priority leaves checks active and content unchanged. Ask
+reviewers to rescan affected findings before approval.
+
+Settings managed outside the form show their effective priority and stay
+read-only. Saving preserves priorities for temporarily unavailable rules.
+Export `content_doctor.settings` with the rest of your configuration if
+your site manages settings through deployment.
+
 ## Start a review
 
 1. Enable Content Doctor and grant **Review Content Doctor findings** to

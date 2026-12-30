@@ -1,0 +1,5 @@
+content_doctor.settings:
+  route_name: content_doctor.settings
+  title: 'Manage priorities'
+  appears_on:
+    - content_doctor.report

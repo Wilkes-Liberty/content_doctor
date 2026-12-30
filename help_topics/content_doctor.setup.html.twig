@@ -22,4 +22,10 @@ top_level: true
   <p>{% trans %}If your site records diagnostic reviews, assign the translation to yourself and record a scan. Ask a different reviewer to approve the findings. Approval never publishes a change.{% endtrans %}</p>
   <p>{% trans %}Review the unpublished revision with the content owner. Check that other translations and the published URL are unchanged. After publication, run diagnostics again. Earlier revisions may still contain the original markup.{% endtrans %}</p>
 </details>
+<details>
+  <summary>{% trans %}Set review priorities{% endtrans %}</summary>
+  <p>{% trans %}Administrators with Manage Content Doctor priorities can open Configuration, Content authoring, Content Doctor priorities. Choose High, Medium or Low for a finding, or choose Default to restore its original priority. Each check stays active. Ask reviewers to rescan affected findings before approval.{% endtrans %}</p>
+  {% set priorities %}{% trans %}Content Doctor priorities{% endtrans %}{% endset %}
+  <p>{{ help_route_link(priorities, 'content_doctor.settings') }}</p>
+</details>
 <p>{{ help_route_link(destination, 'content_doctor.report') }}</p>
