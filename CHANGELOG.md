@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+Reviewers can filter the report by embedded content. Editors with draft
+permissions can separate eligible previews from manual reviews.
+
 Manual review instructions now follow the findings and the reviewer's
 editing permissions. For embedded viewers, eligible editors can browse
 Media or open the optional [3D Models](https://www.drupal.org/project/models_3d)

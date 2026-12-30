@@ -26,7 +26,7 @@ use Symfony\Component\HttpFoundation\Request;
  */
 final class Review extends FormBase {
 
-  private const FILTERS = ['page', 'title', 'rule', 'severity', 'revision'];
+  private const FILTERS = ['page', 'title', 'rule', 'severity', 'revision', 'embedded'];
 
   /**
    * Constructs the review form.

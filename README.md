@@ -142,6 +142,14 @@ Without Tour, follow the steps above or open the Help topic.
 
 ## When a review has no replacement preview
 
+Use **Embedded content** on the report to find frames, objects and embedded
+resources on the current page. Finding and priority filters apply to those
+locations. If you can create drafts, select **Guided preview available to me**
+to see translations eligible for a replacement preview. Choose **Manual
+review needed** for the others. Opening the review checks permissions,
+approval and revisions again. The report never saves a plan or displays an
+embedded URL.
+
 Start with the locations in the findings table. Check each embed with its
 owner and compare the data, controls and text alternative. A shared block
 can appear on several pages, so confirm where a change will appear before

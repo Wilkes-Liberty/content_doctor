@@ -72,6 +72,12 @@ final class ManualReviewTest extends BrowserTestBase {
       'field_resource' => ['value' => '<embed src="/private-marker.stl">'],
     ]);
     $path = 'admin/content/content-doctor/' . $node->id();
+    $this->drupalGet('admin/content/content-doctor');
+    $assert->optionNotExists('embedded', 'preview');
+    $this->submitForm(['embedded' => 'all'], 'Run diagnostics');
+    $assert->elementsCount('css', '.content-doctor-results tbody tr', 1);
+    $assert->responseNotContains('private-marker');
+    $assert->elementTextNotContains('css', '.content-doctor-results', 'Missing image alternative');
     $this->drupalGet($path);
     $assert->pageTextContains('Review each location separately.');
     $assert->responseNotContains('private-marker');
