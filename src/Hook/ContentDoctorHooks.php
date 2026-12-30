@@ -35,7 +35,7 @@ final class ContentDoctorHooks {
    * Implements hook_help().
    */
   #[Hook('help')]
-  public function help(string $route_name, RouteMatchInterface $route_match): string|array|null {
+  public function help(string $route_name, RouteMatchInterface $route_match): ?string {
     switch ($route_name ?: $route_match->getRouteName()) {
       case 'help.page.content_doctor':
         $output = '<p>' . $this->t('Content Doctor inspects stored markup for embedded code and recommended repairs. Running diagnostics never saves or publishes content.') . '</p>';

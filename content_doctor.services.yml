@@ -12,6 +12,6 @@ services:
   Drupal\content_doctor\ReviewTrail:
     arguments: ['@module_handler', '@database', '@current_user', '@?audit_chain.logger']
   Drupal\content_doctor\Guidance:
-    arguments: ['@Drupal\content_doctor\Plugin\RuleManager', '@module_handler', '@string_translation']
+    arguments: ['@Drupal\content_doctor\Plugin\RuleManager', '@module_handler', '@string_translation', '@config.factory', '@current_user']
   Drupal\content_doctor\Hook\ContentDoctorHooks:
     arguments: ['@Drupal\content_doctor\ReviewLog', '@router.route_provider', '@string_translation']

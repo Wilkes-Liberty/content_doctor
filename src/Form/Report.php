@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\content_doctor\Form;
 
+use Drupal\content_doctor\Conversion;
 use Drupal\content_doctor\Guidance;
 use Drupal\content_doctor\Inspector;
 use Drupal\content_doctor\ReviewLog;
@@ -32,6 +33,7 @@ final class Report extends FormBase {
     protected Guidance $guidance,
     protected ReviewLog $reviews,
     protected ReviewTrail $trail,
+    protected Conversion $conversion,
   ) {}
 
   /**
@@ -46,6 +48,7 @@ final class Report extends FormBase {
       $container->get(Guidance::class),
       $container->get(ReviewLog::class),
       $container->get(ReviewTrail::class),
+      $container->get(Conversion::class),
     );
   }
 
@@ -115,6 +118,23 @@ final class Report extends FormBase {
       '#options' => $priorities,
       '#default_value' => $severity,
     ];
+    $options = ['all' => $this->t('Any embedded frame, object or resource')];
+    if ($this->currentUser()->hasPermission('create content doctor drafts')) {
+      $options['preview'] = $this->t('Guided preview available to me');
+      $options['manual'] = $this->t('Manual review needed');
+    }
+    $embedded = $params->get('embedded', '');
+    if (!isset($options[$embedded])) {
+      $embedded = '';
+    }
+    $form['filters']['embedded'] = [
+      '#type' => 'select',
+      '#title' => $this->t('Embedded content'),
+      '#description' => $this->t('Checks each translation on this page. Opening a review does not change the content.'),
+      '#empty_option' => $this->t('All content'),
+      '#options' => $options,
+      '#default_value' => $embedded,
+    ];
     $form['filters']['actions'] = ['#type' => 'actions'];
     $form['filters']['actions']['apply'] = ['#type' => 'submit', '#value' => $this->t('Run diagnostics')];
     $form['filters']['actions']['clear'] = [
@@ -138,6 +158,9 @@ final class Report extends FormBase {
       $query->condition('vid', $id ?: 0);
     }
     $filters = array_intersect_key($params->all(), array_flip(['title', 'rule', 'page', 'severity', 'revision']));
+    if ($embedded !== '') {
+      $filters['embedded'] = $embedded;
+    }
     if (!$can_title) {
       unset($filters['title']);
     }
@@ -157,7 +180,25 @@ final class Report extends FormBase {
           continue;
         }
         $checked = TRUE;
-        foreach ($this->inspector->review($translation, $limited) as $finding) {
+        $findings = $this->inspector->review($translation, $limited);
+        $incomplete = $incomplete || $limited;
+        if ($embedded !== '') {
+          // Work only with visible findings. Do not retain the source URL,
+          // approval details or the plan. Review checks eligibility again.
+          $findings = array_filter($findings, static fn(array $finding): bool => (bool) array_intersect(
+            ['iframe', 'embed', 'object'], $finding['codes'],
+          ));
+          if (!$findings) {
+            continue;
+          }
+          if ($embedded !== 'all') {
+            $eligible = $this->conversion->plan($translation) !== NULL;
+            if ($eligible !== ($embedded === 'preview')) {
+              continue;
+            }
+          }
+        }
+        foreach ($findings as $finding) {
           foreach ($finding['codes'] as $code) {
             if ($this->inspector->matches([$code], $rule, $severity)) {
               $matches[$lang] = $translation;
@@ -166,7 +207,6 @@ final class Report extends FormBase {
             }
           }
         }
-        $incomplete = $incomplete || $limited;
       }
       if ($checked) {
         $count++;
@@ -278,6 +318,7 @@ final class Report extends FormBase {
       'revision' => (string) $form_state->getValue('revision'),
       'rule' => $form_state->getValue('rule'),
       'severity' => $form_state->getValue('severity'),
+      'embedded' => $form_state->getValue('embedded'),
     ];
     $form_state->setRedirect('content_doctor.report', [], ['query' => array_filter($filters, static fn($value) => $value !== '')]);
   }

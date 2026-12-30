@@ -1,5 +1,18 @@
 # Content Doctor changes
 
+## Unreleased
+
+Reviewers can filter the report by embedded content. Editors with draft
+permissions can separate eligible previews from manual reviews.
+
+Manual review instructions now follow the findings and the reviewer's
+editing permissions. For embedded viewers, eligible editors can browse
+Media or open the optional [3D Models](https://www.drupal.org/project/models_3d)
+forms in a separate tab. Opening a form leaves the reviewed page unchanged.
+
+Rebuild Drupal caches after updating. This change adds no required modules,
+permissions or database updates.
+
 ## 1.0.0-beta2
 
 Released 2026-12-29.

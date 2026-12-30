@@ -65,7 +65,6 @@ final class HookImplementationTest extends KernelTestBase {
    */
   public function testHelpAndGuidanceUseInjectedServices(): void {
     $guidance = $this->container->get(Guidance::class);
-    $this->assertInstanceOf(Guidance::class, $guidance);
     $labels = $guidance->labels();
     $this->assertArrayHasKey('script', $labels);
     $this->assertArrayHasKey('rule_empty_link', $labels);
@@ -78,7 +77,6 @@ final class HookImplementationTest extends KernelTestBase {
       $this->plainCatalog(content_doctor_priorities()),
     );
     $hooks = $this->container->get(ContentDoctorHooks::class);
-    $this->assertInstanceOf(ContentDoctorHooks::class, $hooks);
     $route = $this->container->get('current_route_match');
     $help = $hooks->help('help.page.content_doctor', $route);
     $this->assertIsString($help);

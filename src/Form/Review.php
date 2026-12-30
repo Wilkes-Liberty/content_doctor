@@ -26,7 +26,7 @@ use Symfony\Component\HttpFoundation\Request;
  */
 final class Review extends FormBase {
 
-  private const FILTERS = ['page', 'title', 'rule', 'severity', 'revision'];
+  private const FILTERS = ['page', 'title', 'rule', 'severity', 'revision', 'embedded'];
 
   /**
    * Constructs the review form.
@@ -204,15 +204,14 @@ final class Review extends FormBase {
       ];
     }
     $edit = $candidate->toUrl('edit-form');
-    if ($edit->access()) {
+    $can_edit = $edit->access();
+    if ($can_edit) {
       $form['edit'] = ['#type' => 'link', '#title' => $this->t('Edit content'), '#url' => $edit];
     }
     $plan = $this->conversion->plan($candidate);
     if (!$plan) {
       if ($rows) {
-        $form['manual'] = ['#markup' => $this->t('<p>@review required. Guided conversion needs an exact match to one approved visualization, an empty Visualization field and permission to create a moderated draft.</p>', [
-          '@review' => $this->t('Manual review'),
-        ])];
+        $form['manual'] = $this->guidance->manual($findings, $can_edit);
       }
       return $form;
     }
