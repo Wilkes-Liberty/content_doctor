@@ -127,6 +127,7 @@ final class RollbackTest extends BrowserTestBase {
     $this->assertTrue($promoted->isPublished());
     $this->assertSame('arcgis_item/' . $id, $promoted->get('field_map')->value);
     $older = $nodes->loadRevision($original_revision);
+    $this->assertInstanceOf(NodeInterface::class, $older);
     $older->setNewRevision(TRUE);
     $older->setRevisionLogMessage('Revert to the reviewed source.');
     $older->set('moderation_state', 'published')->save();
@@ -136,7 +137,9 @@ final class RollbackTest extends BrowserTestBase {
     $this->assertSame($html, $restored->get('body')->value);
     $this->assertTrue($restored->get('field_map')->isEmpty());
     $this->assertSame('/routes', $this->container->get('path_alias.manager')->getAliasByPath('/node/' . $node->id()));
-    $this->assertSame('arcgis_item/' . $id, $nodes->loadRevision($draft_revision)->get('field_map')->value);
+    $preserved = $nodes->loadRevision($draft_revision);
+    $this->assertInstanceOf(NodeInterface::class, $preserved);
+    $this->assertSame('arcgis_item/' . $id, $preserved->get('field_map')->value);
     $this->drupalGet($path);
     $assert->buttonExists('Preview replacement');
   }
