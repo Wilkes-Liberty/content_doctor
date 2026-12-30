@@ -3,3 +3,8 @@ content_doctor.report:
   description: 'Find embedded code and review content repairs.'
   route_name: content_doctor.report
   parent: system.admin_content
+content_doctor.settings:
+  title: 'Content Doctor priorities'
+  description: 'Choose which findings reviewers should check first.'
+  route_name: content_doctor.settings
+  parent: system.admin_config_content

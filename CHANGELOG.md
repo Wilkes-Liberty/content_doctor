@@ -10,8 +10,14 @@ editing permissions. For embedded viewers, eligible editors can browse
 Media or open the optional [3D Models](https://www.drupal.org/project/models_3d)
 forms in a separate tab. Opening a form leaves the reviewed page unchanged.
 
-Rebuild Drupal caches after updating. This change adds no required modules,
-permissions or database updates.
+Administrators can assign review priorities under **Configuration →
+Content authoring → Content Doctor priorities**. Grant **Manage Content
+Doctor priorities** separately from review access. Existing overrides
+remain in place. Changing a priority requires a fresh review of affected
+findings.
+
+Rebuild Drupal caches after updating. No new modules or database updates
+are required.
 
 ## 1.0.0-beta2
 

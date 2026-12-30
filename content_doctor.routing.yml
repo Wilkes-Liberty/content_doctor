@@ -22,3 +22,11 @@ content_doctor.review:
     parameters:
       candidate:
         type: entity:node
+
+content_doctor.settings:
+  path: '/admin/config/content/content-doctor'
+  defaults:
+    _title: 'Content Doctor priorities'
+    _form: '\Drupal\content_doctor\Form\Priorities'
+  requirements:
+    _permission: 'administer content doctor priorities'

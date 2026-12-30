@@ -14,3 +14,7 @@ approve content doctor reviews:
   title: 'Approve Content Doctor reviews'
   description: 'Confirm a different reviewer’s recorded findings. Does not publish content.'
   restrict access: true
+administer content doctor priorities:
+  title: 'Manage Content Doctor priorities'
+  description: 'Set site-wide review priorities for built-in findings and installed rules.'
+  restrict access: true
