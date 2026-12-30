@@ -140,6 +140,44 @@ your site configuration before importing updates. The report tour explains
 how to open a specific translation. Keep any local edits you still need.
 Without Tour, follow the steps above or open the Help topic.
 
+## When a review has no replacement preview
+
+Start with the locations in the findings table. Check each embed with its
+owner and compare the data, controls and text alternative. A shared block
+can appear on several pages, so confirm where a change will appear before
+editing it. If you cannot edit the page, send the locations and recommendations
+to the content owner.
+
+### Replace an embedded 3D viewer
+
+If the embed displays a 3D model, expand **Replacing an embedded 3D viewer?**
+on the review page. This option appears for a direct embed when you can edit
+the page and create at least one of the following Media types from
+[3D Models](https://www.drupal.org/project/models_3d). Both types are optional.
+Check for an existing item first. **Browse Media** opens the collection in a
+new tab when you have access.
+
+- **Create a 3D model** opens the single-file form from
+  [3D Models Library](https://www.drupal.org/project/models_3d).
+  Use a file approved for public access. Anyone with its URL can download it
+  before the Media item is published.
+- **Create a 3D scene** opens the assembly form from
+  [3D Model Scenes](https://www.drupal.org/project/models_3d).
+  This also requires permission to assemble scenes. Import a ZIP or select
+  published OBJ or STL models in public storage. Viewers who can access a
+  scene can retrieve all its parts, even hidden ones.
+
+Add a text alternative and follow your site's approval process. Creating a
+Media item leaves the reviewed page unchanged. Place the published item on
+a draft of the page. Use a compatible Media field or choose **3D model from
+Media** or **3D scene from Media** in Layout Builder. Test the viewer and
+text alternative, remove the old embed from the draft and check the page
+again. Repeat the review once the change is published.
+
+This workflow uses editor-supplied files. Content Doctor never downloads
+files from the embed or creates a Media item automatically. You can use
+these forms without [Visualizations](https://www.drupal.org/project/visualizations).
+
 ## Guided visualization replacement
 
 Install and enable [Visualizations](https://www.drupal.org/project/visualizations)
