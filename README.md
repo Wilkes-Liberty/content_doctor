@@ -5,6 +5,17 @@ markup in stored Drupal content. A scan identifies the affected fields and
 suggests what to check. It never runs text filters, fetches embedded URLs
 or displays the original code.
 
+## Core compatibility and upgrades
+
+Use a supported Drupal 11 release for new sites. The base module still
+declares compatibility with Drupal 10.3 and later 10.x releases for sites
+in transition. [Drupal 10 has reached end of life](https://www.drupal.org/project/drupal/releases/10.6.24).
+A fresh install on that branch can fail dependency resolution.
+
+Back up the database and files, run database updates and rebuild caches.
+Review the priorities and run a new scan. Check a draft and its published
+revision before granting editors access to replacement previews. See the [change history](CHANGELOG.md).
+
 ## Site builder walkthrough
 
 With core Help enabled, open **Help → Reviewing stored content safely**

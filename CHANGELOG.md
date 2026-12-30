@@ -1,14 +1,29 @@
 # Content Doctor changes
 
-## Unreleased
+## 1.0.0
 
-Reviewers can filter the report by embedded content. Editors with draft
-permissions can separate eligible previews from manual reviews.
+[Content Doctor](https://www.drupal.org/project/content_doctor) checks
+stored content without executing embedded code. Reviewers can filter
+findings and compare a supported replacement before saving an unpublished
+draft. A review or approval never publishes a revision. Nested components
+and ambiguous replacements still need an editor's judgment.
 
-Manual review instructions now follow the findings and the reviewer's
-editing permissions. For embedded viewers, eligible editors can browse
-Media or open the optional [3D Models](https://www.drupal.org/project/models_3d)
-forms in a separate tab. Opening a form leaves the reviewed page unchanged.
+### Upgrade and verify
+
+- Rebuild Drupal caches. Existing priority overrides remain in place.
+  Grant **Manage Content Doctor priorities** separately to people who
+  manage [review priorities](README.md#set-review-priorities).
+- After changing a rule or priority, rescan an affected translation and
+  check its findings before approving the review. For a guided replacement,
+  verify that the published revision, other translations and alias remain
+  unchanged while the draft is under review.
+- The optional [Audit Chain](https://www.drupal.org/project/audit_chain)
+  integration and [read-only tools](modules/content_doctor_mcp/README.md)
+  can be enabled independently. Core review features need neither.
+
+## [1.0.0-beta4](https://www.drupal.org/project/content_doctor/releases/1.0.0-beta4)
+
+Released 2026-12-29.
 
 Administrators can assign review priorities under **Configuration →
 Content authoring → Content Doctor priorities**. Grant **Manage Content
@@ -19,6 +34,18 @@ findings.
 Rebuild Drupal caches after updating. No new modules or database updates
 are required.
 
+## [1.0.0-beta3](https://www.drupal.org/project/content_doctor/releases/1.0.0-beta3)
+
+Released 2026-12-29.
+
+Reviewers can filter the report by embedded content. Editors with draft
+permissions can separate eligible previews from manual reviews.
+
+Manual review instructions now follow the findings and the reviewer's
+editing permissions. For embedded viewers, eligible editors can browse
+Media or open the optional [3D Models](https://www.drupal.org/project/models_3d)
+forms in a separate tab. Opening a form leaves the reviewed page unchanged.
+
 ## 1.0.0-beta2
 
 Released 2026-12-29.
@@ -28,7 +55,7 @@ tour work again. The `content-doctor:scan` command is also available through
 Drupal core's command line (`vendor/bin/dr`), so a scan does not need Drush.
 
 After the 90-day local review history expires, the review page and the
-report row link to the Audit Chain approval when that optional integration
+report row link to the [Audit Chain](https://www.drupal.org/project/audit_chain) approval when that optional integration
 recorded it.
 
 Help and node deletion hooks now live in a hook class. Drupal 10.3 still
@@ -41,9 +68,9 @@ permissions or configuration changes.
 ## 1.0.0-beta1
 
 After the 90-day local review history expires, the review page and matching
-report row point to the Audit Chain approval when that optional integration
-recorded it. Reviewers without permission to view Audit Chain reports see
-the notice without a link. Sites without Audit Chain see that the history
+report row point to the [Audit Chain](https://www.drupal.org/project/audit_chain) approval when that optional integration
+recorded it. Reviewers without permission to view [Audit Chain](https://www.drupal.org/project/audit_chain) reports see
+the notice without a link. Sites without [Audit Chain](https://www.drupal.org/project/audit_chain) see that the history
 expired. Viewing a review does not append a new audit row.
 
 Title searches and page counts exclude unpublished translations. Reviewers

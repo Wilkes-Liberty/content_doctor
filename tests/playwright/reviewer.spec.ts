@@ -33,9 +33,15 @@ test.describe('Content Doctor reviewer chrome', () => {
       return `${style.outlineWidth} ${style.outlineStyle}`;
     });
     expect(outline).toMatch(/2px\s+solid/);
-    await page.keyboard.press('Tab');
-    await page.keyboard.press('Tab');
-    await page.keyboard.press('Tab');
+    for (const label of [
+      'Content revision ID',
+      'Finding',
+      'Review priority',
+      'Embedded content',
+    ]) {
+      await page.keyboard.press('Tab');
+      await expect(filters.getByLabel(label, { exact: true })).toBeFocused();
+    }
     await page.keyboard.press('Tab');
     const apply = page.getByRole('button', { name: 'Run diagnostics' });
     await expect(apply).toBeFocused();
